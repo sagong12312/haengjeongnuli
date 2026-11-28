@@ -291,6 +291,26 @@ public class SiteBlockService {
 
     /** 기본 차단 목록(resources/siteblock/preset-kr.txt)을 한꺼번에 넣는다. 이미 있는 것은 건너뛴다 */
     @Transactional
+    /** 기본 차단 목록의 도메인만 (스크립트 대체용) */
+    public List<String> presetDomains() {
+        List<String> out = new java.util.ArrayList<>();
+        try (var in = getClass().getResourceAsStream("/siteblock/preset-kr.txt")) {
+            if (in == null) {
+                return out;
+            }
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                String t = line.contains("#") ? line.substring(0, line.indexOf('#')).trim() : line.trim();
+                String[] parts = t.split("\\s+");
+                if (parts.length == 2 && CATEGORIES.containsKey(parts[0]) && normalize(parts[1]) != null && !out.contains(normalize(parts[1]))) {
+                    out.add(normalize(parts[1]));
+                }
+            }
+        } catch (java.io.IOException e) {
+            return out;
+        }
+        return out;
+    }
+
     public Result loadPreset(String by) {
         Map<String, StringBuilder> byCat = new java.util.LinkedHashMap<>();
         try (var in = getClass().getResourceAsStream("/siteblock/preset-kr.txt")) {
@@ -408,6 +428,11 @@ public class SiteBlockService {
         String noticeBase = safeBase(base) ? base.replaceAll("/+$", "") : "https://localhost:8443";
         Map<String, Object> c = conf();
         List<String> domains = rules().stream().map(r -> (String) r.get("domain")).filter(d -> normalize(d) != null).toList();
+        // 관리자가 아직 목록을 넣지 않았으면 기본 차단 목록으로 막는다 (빈 스크립트가 나가지 않게)
+        boolean fallback = domains.isEmpty();
+        if (fallback) {
+            domains = presetDomains();
+        }
         List<String> dns = dnsServers(c);
         StringBuilder sb = new StringBuilder();
         sb.append("# 행정누리 유해사이트 차단 (판 ").append(c.get("version")).append(", ").append(LocalDateTime.now().format(TS)).append(" 만듦)\r\n");
@@ -423,6 +448,9 @@ public class SiteBlockService {
         sb.append("    try { Start-Process powershell.exe -Verb RunAs -ArgumentList $args2 -ErrorAction Stop }\r\n");
         sb.append("    catch { Write-Host '관리자 권한이 있어야 적용할 수 있습니다. 다시 실행하고 \"예\"를 누르세요.' -ForegroundColor Red; Read-Host '끝내려면 Enter' }\r\n");
         sb.append("    exit\r\n}\r\n");
+        if (fallback) {
+            sb.append("# 관리자가 차단 목록을 넣지 않아 기본 차단 목록(").append(domains.size()).append("개)을 씁니다\r\n");
+        }
         sb.append("$domains = @(").append(String.join(", ", domains.stream().map(d -> "'" + d + "'").toList())).append(")\r\n");
         sb.append("$dns = @(").append(String.join(", ", dns.stream().map(d -> "'" + d + "'").toList())).append(")\r\n");
         sb.append("$noticeBase = '").append(noticeBase).append("'\r\n");

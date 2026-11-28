@@ -17,7 +17,8 @@
     <h2>차단 스크립트</h2>
     <p style="margin:0;" th:text="'지금 판 ' + ${conf['version']} + ' · 막는 도메인 ' + ${#lists.size(rules)} + '개 · DNS ' + (${#lists.isEmpty(dnsServers)} ? '바꾸지 않음' : ${#strings.listJoin(dnsServers, ', ')})">상태</p>
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      <a class="btn btn-outline" th:href="@{/security-apps/site-block.ps1}">스크립트 내려받기 (확인용)</a>
+      <a class="btn btn-outline" th:href="@{/security-apps/site-block.ps1}"
+         th:text="${#lists.isEmpty(rules)} ? '스크립트 내려받기 (목록이 비어 기본 목록으로 막음)' : '스크립트 내려받기 (도메인 ' + ${#lists.size(rules)} + '개)'">스크립트 내려받기</a>
       <form th:action="@{/admin/site-block/register}" method="post" style="margin:0;"><button type="submit" class="btn btn-primary">강제 안티바이러스 프로그램으로 등록</button></form>
       <form th:action="@{/admin/site-block/reinstall}" method="post" style="margin:0;" data-confirm="모든 직원이 차단 스크립트를 다시 설치해야 행정누리를 쓸 수 있습니다. 요청할까요?">
         <button type="submit" class="btn btn-outline">목록을 바꿨으니 다시 설치 요청</button></form>
@@ -44,6 +45,7 @@
   <section class="panel" style="gap:8px;">
     <h2>기본 차단 목록</h2>
     <p class="hint" style="margin:0;">성인·음란, 북한·이적 표현물, 불법 의약품, 잔혹 사이트 등 널리 알려진 유해 사이트 도메인을 한꺼번에 넣습니다. 도메인을 자주 바꾸는 불법 복제 사이트는 바뀐 주소를 아래에서 직접 더하세요.</p>
+    <div th:if="${#lists.isEmpty(rules)}" class="alert alert-error" role="alert" style="margin:0 0 8px;">차단 목록이 비어 있습니다. 아래 <b>기본 차단 목록 넣기</b>를 누르세요. (넣기 전에 받은 스크립트는 기본 목록으로 막습니다)</div>
     <form th:action="@{/admin/site-block/preset}" method="post" style="margin:0;"><button type="submit" class="btn btn-outline">기본 차단 목록 넣기</button></form>
   </section>
 

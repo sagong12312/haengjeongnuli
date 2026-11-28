@@ -100,7 +100,25 @@ class AntivirusFileTest {
                 .contains("BackgroundModeEnabled").contains("Stop-Process").contains("안티바이러스 프로그램");
         // 점검만 할 때는 관리자 권한을 묻지 않는다
         assertThat(s).contains("if (-not $Check -and -not $me.IsInRole");
+        // 관리자 목록이 비어 있어도 기본 목록으로 막는다 (빈 스크립트가 나가지 않음)
+        assertThat(siteBlock.presetDomains()).hasSizeGreaterThan(10);
+        if (siteBlock.rules().isEmpty()) {
+            assertThat(s).contains("기본 차단 목록(").doesNotContain("$domains = @()");
+        }
         // 목록이 비면 아무 말 없이 지나가지 않고 알려 준다
         assertThat(s).contains("차단 목록이 비어 있어 적용할 것이 없습니다").contains("기본 차단 목록 넣기");
+    }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void 관리자_목록이_비어도_받은_스크립트는_기본_목록으로_막는다() {
+        jdbc.update("DELETE FROM SITE_BLOCK_RULE");
+        assertThat(siteBlock.rules()).isEmpty();
+        String s = siteBlock.script("https://localhost:8443");
+        assertThat(s).contains("기본 차단 목록(").doesNotContain("$domains = @()");
+        String line = s.lines().filter(l -> l.startsWith("$domains = @(")).findFirst().orElseThrow();
+        assertThat(line.split(",").length).isEqualTo(siteBlock.presetDomains().size()).isGreaterThan(10);
     }
 }
