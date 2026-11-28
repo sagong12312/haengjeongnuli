@@ -111,7 +111,7 @@ final class MoreTemplates {
         l.add(goods("프린터 토너 구매", "프린터·복합기 소모품", office, mas, new String[] {"토너", "○○ 기종 정품", "개"}, new String[] {"드럼", "○○ 기종", "개"}));
         l.add(goods("업무용 컴퓨터 구매", "업무용 컴퓨터", asset, mas + " (정보보호 인증 제품)", new String[] {"데스크톱 PC", "○○ 사양", "대"},
                 new String[] {"모니터", "24인치", "대"}));
-        l.add(goods("노트북 구매", "노트북", asset, mas, new String[] {"노트북", "○○ 사양, 보안 프로그램 설치", "대"}));
+        l.add(goods("노트북 구매", "노트북", asset, mas, new String[] {"노트북", "○○ 사양, 안티바이러스 프로그램 설치", "대"}));
         l.add(goods("모니터 구매", "모니터", asset, mas, new String[] {"모니터", "27인치", "대"}));
         l.add(goods("소프트웨어 구매", "업무용 소프트웨어", office, mas + " (정품 라이선스)", new String[] {"○○ 소프트웨어", "○년 사용권", "식"}));
         l.add(goods("사무용 가구 구매", "사무용 가구", asset, mas, new String[] {"책상", "1400×700", "개"}, new String[] {"의자", "팔걸이형", "개"},

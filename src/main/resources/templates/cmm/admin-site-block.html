@@ -6,11 +6,11 @@
 
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
-  <div><span class="crumb"><a th:href="@{/admin/users}">시스템 관리</a> › <a th:href="@{/admin/security-apps}">보안 프로그램 안내</a> › 유해사이트 차단</span>
+  <div><span class="crumb"><a th:href="@{/admin/users}">시스템 관리</a> › <a th:href="@{/admin/security-apps}">안티바이러스 프로그램 안내</a> › 유해사이트 차단</span>
     <h1>유해사이트 차단 (직원 업무용 PC)</h1></div>
   <p class="hint">행정누리 화면은 브라우저가 다른 사이트에 가는 것을 직접 막을 수 없습니다. 그래서 여기서 정한 목록으로 <b>차단 스크립트</b>를 만들어 직원 PC에 깝니다.
     스크립트는 ① 거르는 DNS로 바꾸고(악성코드·성인 사이트), ② Chrome·Edge 정책으로 아래 목록의 사이트(하위 주소 포함)를 막고 DNS-over-HTTPS를 끄며, ③ hosts 파일에도 목록을 넣습니다.
-    <b>강제 보안 프로그램으로 등록</b>하면 스크립트를 설치하지 않은 직원은 행정누리를 쓰지 못합니다.
+    <b>강제 안티바이러스 프로그램으로 등록</b>하면 스크립트를 설치하지 않은 직원은 행정누리를 쓰지 못합니다.
     기관 방화벽·DNS에서 함께 거르면 더 확실합니다 (PC 관리자 권한이 있는 직원은 스스로 풀 수 있음).</p>
 
   <section class="panel" style="gap:12px;">
@@ -18,7 +18,7 @@
     <p style="margin:0;" th:text="'지금 판 ' + ${conf['version']} + ' · 막는 도메인 ' + ${#lists.size(rules)} + '개 · DNS ' + (${#lists.isEmpty(dnsServers)} ? '바꾸지 않음' : ${#strings.listJoin(dnsServers, ', ')})">상태</p>
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
       <a class="btn btn-outline" th:href="@{/security-apps/site-block.ps1}">스크립트 내려받기 (확인용)</a>
-      <form th:action="@{/admin/site-block/register}" method="post" style="margin:0;"><button type="submit" class="btn btn-primary">강제 보안 프로그램으로 등록</button></form>
+      <form th:action="@{/admin/site-block/register}" method="post" style="margin:0;"><button type="submit" class="btn btn-primary">강제 안티바이러스 프로그램으로 등록</button></form>
       <form th:action="@{/admin/site-block/reinstall}" method="post" style="margin:0;" data-confirm="모든 직원이 차단 스크립트를 다시 설치해야 행정누리를 쓸 수 있습니다. 요청할까요?">
         <button type="submit" class="btn btn-outline">목록을 바꿨으니 다시 설치 요청</button></form>
     </div>

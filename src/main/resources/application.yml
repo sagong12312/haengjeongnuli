@@ -54,8 +54,9 @@ spring:
           cache-public: true
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 100MB
+      # 안티바이러스 설치 파일만 300MB, 나머지 첨부는 UploadSizeGuard 가 20MB 로 막는다
+      max-file-size: 300MB
+      max-request-size: 310MB
 
 mybatis:
   mapper-locations: classpath:egovframework/mapper/**/*.xml

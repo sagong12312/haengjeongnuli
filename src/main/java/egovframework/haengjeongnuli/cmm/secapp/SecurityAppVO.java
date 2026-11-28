@@ -2,8 +2,29 @@ package egovframework.haengjeongnuli.cmm.secapp;
 
 import java.time.LocalDateTime;
 
-/** 업무용 PC에 설치해야 할 보안 프로그램 한 가지 */
+/** 업무용 PC에 설치해야 할 안티바이러스 프로그램 한 가지 */
 public class SecurityAppVO {
+
+    private String fileName;
+    private String fileStored;
+    private Long fileSize;
+    private String fileSha256;
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+    public String getFileStored() { return fileStored; }
+    public void setFileStored(String fileStored) { this.fileStored = fileStored; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
+    public String getFileSha256() { return fileSha256; }
+    public void setFileSha256(String fileSha256) { this.fileSha256 = fileSha256; }
+    public boolean isHasFile() { return fileStored != null && fileName != null; }
+    /** 12.3MB 처럼 */
+    public String getFileSizeLabel() {
+        if (fileSize == null) {
+            return "";
+        }
+        return fileSize >= 1024 * 1024 ? String.format("%.1fMB", fileSize / 1048576.0) : Math.max(1, fileSize / 1024) + "KB";
+    }
 
     private Long appId;
     private String name;

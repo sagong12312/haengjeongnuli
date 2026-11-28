@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('보안 프로그램 설치 안내')}"></head>
+<head th:replace="~{fragments/layout :: head('안티바이러스 프로그램 설치 안내')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header('home')}"></header>
 
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
-  <div><span class="crumb"><a th:href="@{/}">홈</a> › 보안 프로그램 설치 안내</span><h1>보안 프로그램 설치 안내</h1></div>
+  <div><span class="crumb"><a th:href="@{/}">홈</a> › 안티바이러스 프로그램 설치 안내</span><h1>안티바이러스 프로그램 설치 안내</h1></div>
   <div th:if="${blocked}" class="panel" role="alert" style="border:2px solid var(--red-fg); gap:6px;">
-    <h2 style="margin:0; color:var(--red-fg);">강제 보안 프로그램을 설치해야 행정누리를 쓸 수 있습니다</h2>
+    <h2 style="margin:0; color:var(--red-fg);">강제 안티바이러스 프로그램을 설치해야 행정누리를 쓸 수 있습니다</h2>
     <p style="margin:0;">아래 <b>강제</b> 항목을 모두 설치하고 <b>설치했습니다</b>를 누르면 업무 화면이 열립니다. <b>권고</b> 항목은 설치하지 않아도 쓸 수 있습니다.</p>
   </div>
   <p class="hint"><b>강제</b>: 설치하지 않으면 행정누리를 쓸 수 없습니다. <b>권고</b>: 설치를 권하지만 쓰는 데 지장은 없습니다.
@@ -16,7 +16,7 @@
     설치 확인 주소가 있는 프로그램은 이 PC에서 프로그램이 실제로 실행 중인지 확인한 뒤에만 확인됩니다. 설치가 어렵거나 오류가 나면 정보보안 담당자에게 연락하세요.</p>
 
   <p class="hint">업무에 필요한 사이트가 막혔으면 <a th:href="@{/site-blocked}">차단 해제(항의) 신청</a>을 하세요.</p>
-  <p th:if="${#lists.isEmpty(apps)}" class="panel hint">안내 중인 보안 프로그램이 없습니다. 관리자가 아직 목록을 정하지 않았습니다.</p>
+  <p th:if="${#lists.isEmpty(apps)}" class="panel hint">안내 중인 안티바이러스 프로그램이 없습니다. 관리자가 아직 목록을 정하지 않았습니다.</p>
 
   <section class="panel" th:each="a : ${apps}" th:attr="aria-labelledby='app' + ${a.appId}" style="gap:10px;">
     <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
@@ -28,7 +28,10 @@
     <p style="margin:0; font-size:18px;" th:text="${a.purpose}">용도</p>
     <p th:if="${a.guide}" style="margin:0; white-space:pre-line;" th:text="${a.guide}">설치 방법</p>
     <div class="form-actions" style="flex-wrap:wrap; gap:8px;">
-      <a th:if="${a.url}" class="btn btn-outline" th:href="${a.url}" target="_blank" rel="noopener noreferrer">내려받는 곳 열기 (새 창)</a>
+      <a th:if="${a.url}" class="btn btn-outline" th:href="${a.url}" target="_blank" rel="noopener noreferrer">① 사이트에서 내려받기 (새 창)</a>
+      <a th:if="${a.hasFile}" class="btn btn-primary" th:href="@{/security-apps/{id}/file(id=${a.appId})}"
+         th:text="'② 파일로 바로 받기 · ' + ${a.fileName} + ' (' + ${a.fileSizeLabel} + ')'">파일로 받기</a>
+      <small th:if="${a.hasFile}" class="muted" style="display:block; word-break:break-all;" th:text="'받은 파일 확인용 SHA-256: ' + ${a.fileSha256}">SHA</small>
       <form th:unless="${a.acked}" th:action="@{/security-apps/{id}/ack(id=${a.appId})}" method="post" style="margin:0;"
             th:attr="data-confirm=${a.checkUrl == null} ? ${a.name} + '를 이 PC에 설치하고 켜 두셨나요?' : null, data-check-url=${a.checkUrl}, data-check-name=${a.name}">
         <button type="submit" class="btn btn-primary">설치했습니다</button></form>

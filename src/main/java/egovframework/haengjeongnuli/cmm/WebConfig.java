@@ -9,6 +9,9 @@ import egovframework.haengjeongnuli.cmm.security.PasswordAgeInterceptor;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.cmm.secapp.UploadSizeGuard uploadSizeGuard;
+
     private final PasswordAgeInterceptor passwordAgeInterceptor;
     private final egovframework.haengjeongnuli.security.SecurityWeb.OtpGate otpGate;
     private final egovframework.haengjeongnuli.security.SecurityWeb.Reauth reauth;
@@ -45,6 +48,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(uploadSizeGuard);
         // 내부망 밖(인터넷)에서 온 직원은 2단계 인증을 켠 사람만 (맨 먼저)
         registry.addInterceptor(externalAccessGate).addPathPatterns("/**");
         // 2단계 인증을 마치기 전에는 아무 화면도 못 쓴다 (비밀번호 만료 안내보다 먼저)
@@ -58,7 +62,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns("/mypage/password", "/login", "/login/otp", "/logout", "/error", "/error/**",
                         "/css/**", "/js/**", "/fonts/**", "/favicon.ico", "/h2-console/**");
-        // 강제 보안 프로그램을 설치하지 않으면 업무 화면을 못 쓴다 (비밀번호 바꾸기가 먼저)
+        // 강제 안티바이러스 프로그램을 설치하지 않으면 업무 화면을 못 쓴다 (비밀번호 바꾸기가 먼저)
         registry.addInterceptor(securityAppGate).addPathPatterns("/**");
     }
 }

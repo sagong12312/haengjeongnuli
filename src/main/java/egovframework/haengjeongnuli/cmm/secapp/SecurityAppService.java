@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 보안 프로그램 설치 안내: 관리자가 업무용 PC에 설치할 프로그램(백신, 보안패치 관리, PC 점검, 개인정보 검출 등)과
+ * 안티바이러스 프로그램 설치 안내: 관리자가 업무용 PC에 설치할 프로그램(백신, 보안패치 관리, PC 점검, 개인정보 검출 등)과
  * 내려받는 곳을 적고, 직원은 설치한 뒤 '설치했습니다'를 누른다.
  * 웹 화면은 PC에 무엇이 깔렸는지 직접 알 수 없으므로 직원의 확인을 기록하는 방식이다. 실제 설치 여부는 기관의 PC 관리 시스템으로 점검한다.
  */
@@ -51,7 +51,7 @@ public class SecurityAppService {
         originsAt = 0;
     }
 
-    /** 설치 확인 주소: 보안 프로그램이 이 PC 에 띄우는 주소만 (http(s)://127.0.0.1 또는 localhost) */
+    /** 설치 확인 주소: 안티바이러스 프로그램이 이 PC 에 띄우는 주소만 (http(s)://127.0.0.1 또는 localhost) */
     static boolean safeCheckUrl(String u) {
         if (u == null || u.length() > 300 || !safeUrl(u)) {
             return false;

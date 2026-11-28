@@ -154,7 +154,7 @@ public class EPetitionApiController {
     @org.springframework.beans.factory.annotation.Autowired
     private egovframework.haengjeongnuli.cmm.secapp.SecurityAppService securityApps;
 
-    /** 민원인 PC 에 설치할 보안 프로그램 (강제·권고). 전자민원이 이것을 보고 강제 항목을 설치하지 않은 민원인을 막는다 */
+    /** 민원인 PC 에 설치할 안티바이러스 프로그램 (강제·권고). 전자민원이 이것을 보고 강제 항목을 설치하지 않은 민원인을 막는다 */
     @GetMapping("/security-apps")
     public ResponseEntity<Map<String, Object>> securityApps() {
         java.util.List<Map<String, Object>> items = new java.util.ArrayList<>();
@@ -168,11 +168,40 @@ public class EPetitionApiController {
             m.put("required", a.isRequired());
             m.put("version", a.getVersion());
             m.put("checkUrl", a.getCheckUrl());
+            // 파일로 바로 받기: 전자민원이 GET /security-apps/{id}/file 로 받아 민원인에게 넘긴다
+            m.put("hasFile", a.isHasFile());
+            m.put("fileName", a.isHasFile() ? a.getFileName() : null);
+            m.put("fileSize", a.isHasFile() ? a.getFileSize() : null);
+            m.put("sha256", a.isHasFile() ? a.getFileSha256() : null);
             items.add(m);
         }
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("items", items);
         return ok(out);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.cmm.secapp.SecurityAppFiles securityAppFiles;
+
+    /** 민원인용 설치 파일 (민원인 PC 로 안내 중인 것만) */
+    @GetMapping("/security-apps/{id:\\d+}/file")
+    public ResponseEntity<org.springframework.core.io.Resource> securityAppFile(@org.springframework.web.bind.annotation.PathVariable long id) {
+        egovframework.haengjeongnuli.cmm.secapp.SecurityAppVO a = securityApps.forCitizen().stream()
+                .filter(x -> x.getAppId() == id && x.isHasFile()).findFirst().orElse(null);
+        if (a == null) {
+            throw new egovframework.haengjeongnuli.epetition.EPetitionService.Problem(404, "not_found", "설치 파일이 없습니다.");
+        }
+        java.nio.file.Path p = securityAppFiles.resolve(a.getFileStored());
+        if (!java.nio.file.Files.exists(p)) {
+            throw new egovframework.haengjeongnuli.epetition.EPetitionService.Problem(404, "not_found", "설치 파일이 없습니다.");
+        }
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                        .filename(a.getFileName(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-File-SHA256", a.getFileSha256() == null ? "" : a.getFileSha256())
+                .contentLength(a.getFileSize() == null ? 0 : a.getFileSize())
+                .body(new org.springframework.core.io.FileSystemResource(p));
     }
 
     /* ---------------------------------------------------------------- 민원인이 하는 일 (조회 때 받은 actionToken) */

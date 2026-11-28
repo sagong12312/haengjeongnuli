@@ -14,7 +14,8 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface SecurityAppMapper {
 
-    String COLS = "A.APP_ID, A.NAME, A.PURPOSE, A.GUIDE, A.URL, A.REQUIRED_YN, A.VERSION, A.SORT_NO, A.USE_YN, A.UPDATED_BY, A.UPDATED_AT, A.TARGET, A.CHECK_URL ";
+    String COLS = "A.APP_ID, A.NAME, A.PURPOSE, A.GUIDE, A.URL, A.REQUIRED_YN, A.VERSION, A.SORT_NO, A.USE_YN, A.UPDATED_BY, A.UPDATED_AT, A.TARGET, A.CHECK_URL, "
+            + "A.FILE_NAME, A.FILE_STORED, A.FILE_SIZE, A.FILE_SHA256 ";
     String STAFF = " A.TARGET IN ('STAFF', 'BOTH') ";
     /** 사용 중인 직원이 지금 판을 확인했는지 */
     String LIVE_ACK = "FROM SECURITY_APP_ACK K JOIN USER_ACCOUNT U ON U.LOGIN_ID = K.LOGIN_ID AND U.ENABLED_YN = 'Y' "
@@ -30,6 +31,11 @@ public interface SecurityAppMapper {
     @Update("UPDATE SECURITY_APP SET NAME = #{name}, PURPOSE = #{purpose}, GUIDE = #{guide}, URL = #{url}, REQUIRED_YN = #{requiredYn}, "
             + "TARGET = #{target}, CHECK_URL = #{checkUrl}, SORT_NO = #{sortNo}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE APP_ID = #{appId}")
     int update(SecurityAppVO a);
+
+    @Update("UPDATE SECURITY_APP SET FILE_NAME = #{name, jdbcType=VARCHAR}, FILE_STORED = #{stored, jdbcType=VARCHAR}, FILE_SIZE = #{size, jdbcType=NUMERIC}, "
+            + "FILE_SHA256 = #{sha, jdbcType=VARCHAR}, UPDATED_BY = #{by}, UPDATED_AT = #{at} WHERE APP_ID = #{id}")
+    int setFile(@Param("id") long id, @Param("name") String name, @Param("stored") String stored, @Param("size") Long size,
+                @Param("sha") String sha, @Param("by") String by, @Param("at") java.time.LocalDateTime at);
 
     @Update("UPDATE SECURITY_APP SET VERSION = VERSION + 1, UPDATED_BY = #{by}, UPDATED_AT = #{at} WHERE APP_ID = #{id}")
     int bump(@Param("id") long id, @Param("by") String by, @Param("at") LocalDateTime at);

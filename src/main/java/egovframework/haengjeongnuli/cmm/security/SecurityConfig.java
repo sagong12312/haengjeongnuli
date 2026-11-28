@@ -22,7 +22,7 @@ public class SecurityConfig {
             + "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
     /**
-     * 보안 프로그램 설치 안내 화면에서만, 관리자가 적은 설치 확인 주소(이 PC 의 127.0.0.1·localhost)에 접속을 열어 준다.
+     * 안티바이러스 프로그램 설치 안내 화면에서만, 관리자가 적은 설치 확인 주소(이 PC 의 127.0.0.1·localhost)에 접속을 열어 준다.
      * 그 화면의 스크립트가 프로그램이 실제로 떠 있는지 물어보려면 필요하다. 다른 화면은 그대로 'self' 만.
      */
     static String csp(jakarta.servlet.http.HttpServletRequest req, egovframework.haengjeongnuli.cmm.secapp.SecurityAppService secApps) {

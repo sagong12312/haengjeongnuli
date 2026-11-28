@@ -284,14 +284,23 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 5-1 접수에 `"memberId": 7`을 넣으면 회원 민원이 되며, 이때 `password`는 빼도 됩니다(넣으면 비회원 조회도 됨).
 비밀번호는 BCrypt로만 저장합니다. 가입·로그인·정보 변경·탈퇴는 행정누리 접속기록에 남습니다.
 
-### 5-9. 민원인 PC 보안 프로그램 `GET /api/epetition/v1/security-apps`
+### 5-9. 민원인 PC 안티바이러스 프로그램 `GET /api/epetition/v1/security-apps`
 
-행정누리 관리자가 **시스템 관리 › 보안 프로그램 안내**에서 대상을 "민원인 PC" 또는 "직원·민원인 모두"로 정한 항목입니다.
+행정누리 관리자가 **시스템 관리 › 안티바이러스 프로그램 안내**에서 대상을 "민원인 PC" 또는 "직원·민원인 모두"로 정한 항목입니다.
 
 ```json
 {"items":[{"id":12,"name":"키보드 보안","purpose":"입력 내용 보호","guide":"1. 내려받아 실행…","url":"https://…",
-           "required":true,"version":2,"checkUrl":"http://127.0.0.1:14440/status"}]}
+           "required":true,"version":2,"checkUrl":"http://127.0.0.1:14440/status",
+           "hasFile":true,"fileName":"백신_setup.exe","fileSize":5242880,"sha256":"3a7b…(64자)"}]}
 ```
+
+받는 방법은 두 가지입니다: ① `url` 제조사·배포 사이트에서 내려받기, ② `hasFile` 이 `true` 이면 올려 둔 설치 파일을 바로 받기.
+
+#### 5-9-1. 설치 파일 `GET /api/epetition/v1/security-apps/{id}/file`
+
+- 응답은 JSON 이 아니라 파일 그대로입니다 (`Content-Type: application/octet-stream`, `Content-Disposition: attachment`, `X-File-SHA256`).
+- 민원인 PC 로 안내 중이고 파일이 있는 항목만 받습니다. 없으면 `404 not_found`.
+- 전자민원은 이것을 메모리에 모으지 않고 민원인에게 그대로 흘려 보냅니다 (`/security-programs/{id}/file`). 강제 설치 전에도 받을 수 있어야 하므로 이 주소는 설치 확인 없이 열립니다.
 
 - `required`: `true` 강제(설치하지 않으면 전자민원을 쓰지 못하게), `false` 권고(안내만).
 - `version`: 관리자가 "다시 확인 요청"을 누르면 올라갑니다. 민원인의 설치 확인은 `id.version` 으로 기억하고, 판이 바뀌면 다시 받습니다.

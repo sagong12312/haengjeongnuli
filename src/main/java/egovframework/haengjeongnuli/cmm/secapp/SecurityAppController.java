@@ -13,12 +13,15 @@ import egovframework.haengjeongnuli.cmm.LoginUser;
 import egovframework.haengjeongnuli.cmm.audit.AuditAction;
 import egovframework.haengjeongnuli.cmm.audit.AuditService;
 
-/** 보안 프로그램 설치 안내 (직원), 항목 관리·확인 현황 (관리자, /admin/** ) */
+/** 안티바이러스 프로그램 설치 안내 (직원), 항목 관리·확인 현황 (관리자, /admin/** ) */
 @Controller
 public class SecurityAppController {
 
     private final SecurityAppService apps;
     private final AuditService audit;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private SecurityAppFiles files;
 
     public SecurityAppController(SecurityAppService apps, AuditService audit) {
         this.apps = apps;
@@ -36,13 +39,63 @@ public class SecurityAppController {
     public String ack(@AuthenticationPrincipal LoginUser me, @PathVariable long id, RedirectAttributes ra) {
         if (apps.ack(id, me.getLoginId())) {
             SecurityAppVO a = apps.get(id);
-            audit.record(AuditAction.SECURITY_APP_ACK, "보안 프로그램 " + id, a.getName() + " 판 " + a.getVersion());
+            audit.record(AuditAction.SECURITY_APP_ACK, "안티바이러스 프로그램 " + id, a.getName() + " 판 " + a.getVersion());
             ra.addFlashAttribute("message", a.getName() + " 설치를 확인했습니다."
                     + (apps.pending(me.getLoginId()) == 0 ? " 이제 행정누리를 쓸 수 있습니다." : ""));
         } else {
             ra.addFlashAttribute("message", "안내 중인 항목이 아닙니다.");
         }
         return "redirect:/security-apps";
+    }
+
+    /** 직원: 설치 파일 바로 받기 (직원 PC 용으로 안내 중인 것만, 관리자는 모두) */
+    @GetMapping("/security-apps/{id:\\d+}/file")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> download(@AuthenticationPrincipal LoginUser me,
+                                                                                                    @PathVariable long id) {
+        SecurityAppVO a = apps.get(id);
+        boolean forStaff = a != null && "Y".equals(a.getUseYn()) && !"CITIZEN".equals(a.getTarget());
+        if (a == null || !a.isHasFile() || !(forStaff || me.isAdmin())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+        }
+        audit.record(AuditAction.SECURITY_APP_ACK, "안티바이러스 프로그램 " + id, "설치 파일 받기: " + a.getFileName());
+        return fileResponse(a, files);
+    }
+
+    static org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> fileResponse(SecurityAppVO a, SecurityAppFiles files) {
+        java.nio.file.Path p = files.resolve(a.getFileStored());
+        if (!java.nio.file.Files.exists(p)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+        }
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                        .filename(a.getFileName(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("X-File-SHA256", a.getFileSha256() == null ? "" : a.getFileSha256())
+                .contentLength(a.getFileSize() == null ? 0 : a.getFileSize())
+                .body(new org.springframework.core.io.FileSystemResource(p));
+    }
+
+    @PostMapping("/admin/security-apps/{id:\\d+}/file")
+    public String uploadFile(@AuthenticationPrincipal LoginUser me, @PathVariable long id,
+                             @RequestParam(value = "file", required = false) org.springframework.web.multipart.MultipartFile file, RedirectAttributes ra) {
+        String problem = files.store(id, file, me.getLoginId());
+        if (problem == null) {
+            SecurityAppVO a = apps.get(id);
+            audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + id, "설치 파일 올림: " + a.getFileName() + " SHA-256 " + a.getFileSha256());
+        }
+        ra.addFlashAttribute("message", problem == null ? "설치 파일을 올렸습니다. 직원·민원인이 파일로 바로 받을 수 있습니다." : problem);
+        return "redirect:/admin/security-apps";
+    }
+
+    @PostMapping("/admin/security-apps/{id:\\d+}/file/delete")
+    public String deleteFile(@AuthenticationPrincipal LoginUser me, @PathVariable long id, RedirectAttributes ra) {
+        boolean ok = files.remove(id, me.getLoginId());
+        if (ok) {
+            audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + id, "설치 파일 지움");
+        }
+        ra.addFlashAttribute("message", ok ? "설치 파일을 지웠습니다. 사이트 주소로만 안내합니다." : "올린 파일이 없습니다.");
+        return "redirect:/admin/security-apps";
     }
 
     @GetMapping("/admin/security-apps")
@@ -66,7 +119,7 @@ public class SecurityAppController {
                        RedirectAttributes ra) {
         String problem = apps.save(appId, name, purpose, guide, url, required, sortNo, target, checkUrl, me.getLoginId());
         if (problem == null) {
-            audit.record(AuditAction.SECURITY_APP_SAVE, "보안 프로그램 " + (appId == null ? "새 항목" : appId), name + " " + (url == null ? "" : url));
+            audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + (appId == null ? "새 항목" : appId), name + " " + (url == null ? "" : url));
         }
         ra.addFlashAttribute("message", problem == null ? "저장했습니다: " + name : problem);
         return "redirect:/admin/security-apps";
@@ -80,7 +133,7 @@ public class SecurityAppController {
             default -> apps.setUse(id, false, me.getLoginId());
         };
         if (ok) {
-            audit.record(AuditAction.SECURITY_APP_SAVE, "보안 프로그램 " + id, action);
+            audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + id, action);
         }
         ra.addFlashAttribute("message", !ok ? "없는 항목입니다." : switch (action) {
             case "bump" -> "모든 직원에게 다시 설치·확인을 요청했습니다.";

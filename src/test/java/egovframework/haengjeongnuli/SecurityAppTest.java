@@ -23,7 +23,7 @@ import egovframework.haengjeongnuli.cmm.secapp.SecurityAppVO;
 import egovframework.haengjeongnuli.user.service.UserForm;
 import egovframework.haengjeongnuli.user.service.UserService;
 
-/** 보안 프로그램 설치 안내와 직원별 확인 */
+/** 안티바이러스 프로그램 설치 안내와 직원별 확인 */
 @SpringBootTest
 class SecurityAppTest {
 
@@ -113,7 +113,7 @@ class SecurityAppTest {
             fresh.perform(get("/approval")).andExpect(status().is3xxRedirection())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/security-apps?required=1"));
             String page = body(fresh, "/security-apps?required=1");
-            assertThat(page).contains("강제 보안 프로그램을 설치해야").contains("백신" + tag).contains("권고" + tag)
+            assertThat(page).contains("강제 안티바이러스 프로그램을 설치해야").contains("백신" + tag).contains("권고" + tag)
                     .contains("data-check-url=\"http://127.0.0.1:14440/status\"").doesNotContain("국민보안" + tag);
             // 설치 안내 화면만 그 확인 주소에 접속을 허용한다
             assertThat(fresh.perform(get("/security-apps")).andReturn().getResponse().getHeader("Content-Security-Policy"))

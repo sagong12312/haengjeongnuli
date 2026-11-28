@@ -22,7 +22,7 @@ import egovframework.haengjeongnuli.cmm.secapp.SecurityAppVO;
  *  1) 거르는 DNS: 악성코드(·성인) 사이트 주소를 알려 주지 않는 DNS 로 바꾼다 (기본: 1.1.1.1 for Families 1.1.1.3)
  *  2) Chrome·Edge 정책: 관리자가 적은 도메인(도박 등)과 그 하위 주소를 막고, DNS-over-HTTPS 를 꺼서 1)을 우회하지 못하게
  *  3) hosts 파일: 다른 브라우저·프로그램에서도 그 도메인을 이 PC(127.0.0.1)로 돌리고, PC 의 작은 안내 프로그램이 http 접속을 행정누리 차단 안내 화면으로 넘긴다
- * 스크립트는 '유해사이트 차단' 강제 보안 프로그램으로 등록해, 설치하지 않은 직원은 행정누리를 쓰지 못하게 한다.
+ * 스크립트는 '유해사이트 차단' 강제 안티바이러스 프로그램으로 등록해, 설치하지 않은 직원은 행정누리를 쓰지 못하게 한다.
  */
 @Service
 public class SiteBlockService {
@@ -145,7 +145,7 @@ public class SiteBlockService {
             }
         }
         notifications.notify((String) a.get("loginId"), accept
-                ? "사이트 차단 해제 신청이 받아들여졌습니다: " + d + ". 보안 프로그램 화면에서 '유해사이트 차단'을 다시 내려받아 실행하면 풀립니다."
+                ? "사이트 차단 해제 신청이 받아들여졌습니다: " + d + ". 안티바이러스 프로그램 화면에서 '유해사이트 차단'을 다시 내려받아 실행하면 풀립니다."
                 : "사이트 차단 해제 신청이 거절되었습니다: " + d + " — " + ans, "/site-blocked?site=" + d);
         return new Result(true, accept ? d + " 해제를 받아들였습니다." + (removed != null ? " 목록에서 " + removed + "을(를) 뺐습니다. '다시 설치 요청'을 누르면 모든 PC 에 반영됩니다." : "")
                 : "거절하고 신청한 직원에게 알렸습니다.");
@@ -342,7 +342,7 @@ public class SiteBlockService {
         return new Result(true, "DNS 설정을 저장했습니다.");
     }
 
-    /** 차단 스크립트를 '유해사이트 차단' 강제 보안 프로그램으로 등록한다 (이미 있으면 그것을 쓴다) */
+    /** 차단 스크립트를 '유해사이트 차단' 강제 안티바이러스 프로그램으로 등록한다 (이미 있으면 그것을 쓴다) */
     @Transactional
     public Result registerApp(String by) {
         Map<String, Object> c = conf();
@@ -352,7 +352,7 @@ public class SiteBlockService {
             if (!a.isInUse()) {
                 apps.setUse(a.getAppId(), true, by);
             }
-            return new Result(true, "이미 강제 보안 프로그램으로 등록되어 있습니다.");
+            return new Result(true, "이미 강제 안티바이러스 프로그램으로 등록되어 있습니다.");
         }
         String problem = apps.save(null, "유해사이트 차단", "악성코드·도박·성인 사이트에 접속하지 못하게 이 PC 의 DNS 와 브라우저 정책을 바꿉니다.",
                 "1. '내려받기'로 site-block.ps1 을 받습니다.\n2. 받은 파일을 마우스 오른쪽 단추로 눌러 'PowerShell에서 실행'을 고르고, 관리자 권한을 묻으면 '예'를 누릅니다.\n"
@@ -364,7 +364,7 @@ public class SiteBlockService {
         SecurityAppVO made = apps.all().stream().filter(a -> "유해사이트 차단".equals(a.getName()))
                 .max((x, y) -> Long.compare(x.getAppId(), y.getAppId())).orElseThrow();
         mapper.setApp(made.getAppId());
-        return new Result(true, "'유해사이트 차단'을 강제 보안 프로그램으로 등록했습니다. 설치하지 않은 직원은 행정누리를 쓰지 못합니다.");
+        return new Result(true, "'유해사이트 차단'을 강제 안티바이러스 프로그램으로 등록했습니다. 설치하지 않은 직원은 행정누리를 쓰지 못합니다.");
     }
 
     /** 목록이 바뀌었으니 모든 직원에게 차단 스크립트를 다시 설치하게 한다 */
@@ -372,7 +372,7 @@ public class SiteBlockService {
     public Result requestReinstall(String by) {
         Object id = conf().get("appId");
         if (id == null || apps.get(((Number) id).longValue()) == null) {
-            return new Result(false, "먼저 강제 보안 프로그램으로 등록하세요.");
+            return new Result(false, "먼저 강제 안티바이러스 프로그램으로 등록하세요.");
         }
         apps.bump(((Number) id).longValue(), by);
         return new Result(true, "모든 직원에게 차단 스크립트를 다시 설치하도록 요청했습니다.");
@@ -413,10 +413,11 @@ public class SiteBlockService {
         sb.append("# 행정누리 유해사이트 차단 (판 ").append(c.get("version")).append(", ").append(LocalDateTime.now().format(TS)).append(" 만듦)\r\n");
         sb.append("# 하는 일: 1) 거르는 DNS 로 바꾸기  2) Chrome·Edge·Whale·Firefox 에서 목록의 사이트 막기, DNS-over-HTTPS 끄기  3) hosts 파일  4) 차단 안내 프로그램\r\n");
         sb.append("# 되돌리기: 이 파일을 -Remove 를 붙여 실행  (powershell -ExecutionPolicy Bypass -File site-block.ps1 -Remove)\r\n");
-        sb.append("param([switch]$Remove)\r\n");
+        sb.append("# 점검만: 이 파일을 -Check 를 붙여 실행하면 아무것도 바꾸지 않고 지금 상태만 보여 준다\r\n");
+        sb.append("param([switch]$Remove, [switch]$Check)\r\n");
         // 관리자 권한이 아니면 스스로 관리자 권한으로 다시 연다. 거절하면 이유를 보여 주고 창을 닫지 않는다
         sb.append("$me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()\r\n");
-        sb.append("if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {\r\n");
+        sb.append("if (-not $Check -and -not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {\r\n");
         sb.append("    $args2 = '-NoProfile -ExecutionPolicy Bypass -File \"' + $PSCommandPath + '\"'\r\n");
         sb.append("    if ($Remove) { $args2 += ' -Remove' }\r\n");
         sb.append("    try { Start-Process powershell.exe -Verb RunAs -ArgumentList $args2 -ErrorAction Stop }\r\n");

@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('보안 프로그램 안내 관리')}"></head>
+<head th:replace="~{fragments/layout :: head('안티바이러스 프로그램 안내 관리')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header('admin')}"></header>
 
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
-  <div><span class="crumb"><a th:href="@{/admin/users}">시스템 관리</a> › 보안 프로그램 안내</span><h1>보안 프로그램 안내 관리</h1></div>
+  <div><span class="crumb"><a th:href="@{/admin/users}">시스템 관리</a> › 안티바이러스 프로그램 안내</span><h1>안티바이러스 프로그램 안내 관리</h1></div>
   <p><a class="btn btn-outline" th:href="@{/admin/site-block}">유해사이트 차단 (악성·도박·성인 사이트) 설정</a></p>
-  <p class="hint">업무용 PC·민원인 PC에 설치할 보안 프로그램과 내려받는 곳을 적습니다.
+  <p class="hint">업무용 PC·민원인 PC에 설치할 안티바이러스 프로그램을 안내합니다. 받는 방법은 두 가지입니다: ① 제조사·배포 사이트에서 내려받기(주소), ② 올려 둔 설치 파일을 바로 받기(.exe·.msi·.zip, 300MB까지, SHA-256 표시).
     <b>강제</b> 항목을 설치하지 않은 직원은 행정누리 업무 화면을, 민원인은 전자민원을 쓸 수 없습니다. <b>권고</b> 항목은 안내만 합니다. 휴대폰·태블릿으로 전자민원에 들어오는 민원인은 PC 용 프로그램을 설치할 수 없으므로 강제 항목으로 막지 않습니다.
-    국민이 쓰는 전자민원에는 강제 설치를 되도록 피하세요 (정부 방침은 공공 누리집에서 플러그인을 걷어 내고, 보안 프로그램 설치는 이용자가 고르게 하는 것).
+    국민이 쓰는 전자민원에는 강제 설치를 되도록 피하세요 (정부 방침은 공공 누리집에서 플러그인을 걷어 내고, 안티바이러스 프로그램 설치는 이용자가 고르게 하는 것).
     새 판을 배포했거나 다시 설치하게 할 때는 <b>다시 확인 요청</b>을 누르면 모든 직원의 확인이 초기화됩니다.
     실제 설치 여부는 기관의 PC 보안 점검 도구(예: 내PC지키미, 패치관리시스템)로 따로 확인하세요.</p>
 
@@ -23,7 +23,17 @@
       <tbody><tr th:each="a : ${apps}">
         <td th:text="${a.sortNo}">1</td>
         <td class="left"><b th:text="${a.name}">이름</b><small class="muted" style="display:block" th:text="${a.purpose}">용도</small>
-          <small th:if="${a.url}" style="display:block; word-break:break-all;" th:text="${a.url}">주소</small></td>
+          <small th:if="${a.url}" style="display:block; word-break:break-all;" th:text="'① 사이트: ' + ${a.url}">주소</small>
+          <small th:if="${a.hasFile}" style="display:block; word-break:break-all;" th:text="'② 파일: ' + ${a.fileName} + ' (' + ${a.fileSizeLabel} + ') SHA-256 ' + ${a.fileSha256}">파일</small>
+          <form th:action="@{/admin/security-apps/{id}/file(id=${a.appId})}" method="post" enctype="multipart/form-data"
+                style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 0; align-items:center;">
+            <label class="sr-only" th:for="'sf' + ${a.appId}">설치 파일</label>
+            <input th:id="'sf' + ${a.appId}" type="file" name="file" accept=".exe,.msi,.zip" required style="font-size:14px; max-width:220px;">
+            <button type="submit" class="btn btn-plain btn-sm" th:text="${a.hasFile} ? '설치 파일 바꾸기' : '설치 파일 올리기'">올리기</button>
+          </form>
+          <form th:if="${a.hasFile}" th:action="@{/admin/security-apps/{id}/file/delete(id=${a.appId})}" method="post" style="margin:4px 0 0;"
+                data-confirm="설치 파일을 지울까요? 사이트 주소로만 안내합니다.">
+            <button type="submit" class="btn btn-plain btn-sm">설치 파일 지우기</button></form></td>
         <td><span th:class="'badge ' + (${a.required} ? 'badge-red' : 'badge-gray')" th:text="${a.levelLabel}">강제</span></td>
         <td th:text="${a.targetLabel}">대상</td>
         <td th:text="${a.version}">1</td>
@@ -66,7 +76,7 @@
     <div class="field"><label for="sp">용도 <span class="req">*</span></label><input id="sp" name="purpose" class="input" required maxlength="300" th:value="${editing?.purpose}" placeholder="예: 악성코드를 막고 실시간 검사합니다."></div>
     <div class="field"><label for="su">내려받는 곳 (http:// 또는 https://)</label><input id="su" name="url" class="input" maxlength="500" th:value="${editing?.url}" placeholder="예: https://배포서버.기관.go.kr/백신"></div>
     <div class="field"><label for="sc">설치 확인 주소 (선택)</label><input id="sc" name="checkUrl" class="input" maxlength="300" th:value="${editing?.checkUrl}" placeholder="예: http://127.0.0.1:14440/status">
-      <p class="hint" style="margin:4px 0 0;">보안 프로그램이 이 PC에 띄우는 확인용 주소(127.0.0.1·localhost만)를 적으면, 화면이 그 주소에 응답이 오는지 확인한 뒤에만 '설치했습니다'를 받습니다. 비우면 본인 확인만 받습니다.</p></div>
+      <p class="hint" style="margin:4px 0 0;">안티바이러스 프로그램이 이 PC에 띄우는 확인용 주소(127.0.0.1·localhost만)를 적으면, 화면이 그 주소에 응답이 오는지 확인한 뒤에만 '설치했습니다'를 받습니다. 비우면 본인 확인만 받습니다.</p></div>
     <div class="field"><label for="sg">설치 방법</label><textarea id="sg" name="guide" class="input" rows="4" maxlength="1300" th:text="${editing?.guide}" placeholder="1. 내려받은 파일을 실행합니다.&#10;2. 설치가 끝나면 PC를 다시 켭니다."></textarea></div>
     <div class="form-actions" style="justify-content:flex-end; gap:8px;">
       <a th:if="${editing}" class="btn btn-plain" th:href="@{/admin/security-apps}">취소</a>

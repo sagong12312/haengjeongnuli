@@ -22,7 +22,7 @@ import egovframework.haengjeongnuli.cmm.siteblock.SiteBlockService;
 import egovframework.haengjeongnuli.user.service.UserForm;
 import egovframework.haengjeongnuli.user.service.UserService;
 
-/** 유해사이트 차단: 목록·DNS 설정, 차단 스크립트, 강제 보안 프로그램 등록 */
+/** 유해사이트 차단: 목록·DNS 설정, 차단 스크립트, 강제 안티바이러스 프로그램 등록 */
 @SpringBootTest
 class SiteBlockTest {
 
@@ -108,7 +108,7 @@ class SiteBlockTest {
             assertThat(TestUsers.mvcAs(ctx, u).perform(get("/approval")).andReturn().getResponse().getRedirectedUrl())
                     .isEqualTo("/security-apps?required=1");
             assertThat(admin.perform(get("/admin/site-block")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                    .contains("거르는 DNS").contains("강제 보안 프로그램으로 등록");
+                    .contains("거르는 DNS").contains("강제 안티바이러스 프로그램으로 등록");
         } finally {
             apps.setUse(appId, false, "admin");
         }
