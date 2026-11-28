@@ -133,7 +133,6 @@ public class ContractController {
         if (s == null || s.isBlank()) {
             return null;
         }
-        String t = s.replace(",", "").replace("원", "").trim();
-        return t.matches("\\d{1,15}") ? Long.valueOf(t) : -1L;
+        return egovframework.haengjeongnuli.cmm.text.Money.parseOrMinus(s);
     }
 }

@@ -108,8 +108,7 @@ public class HygieneController {
                            @RequestParam(defaultValue = "false") boolean publish, RedirectAttributes ra) {
         Long amt = null;
         if (amount != null && !amount.isBlank()) {
-            String t = amount.replace(",", "").replace("원", "").trim();
-            amt = t.matches("\\d{1,15}") ? Long.valueOf(t) : -1L;
+            amt = egovframework.haengjeongnuli.cmm.text.Money.parseOrMinus(amount);
         }
         HygieneService.Result r = sanctions.record(id, kind, violation, basis, decidedOn, startDate, endDate, amt, checkId, publish, me);
         if (r.ok()) {

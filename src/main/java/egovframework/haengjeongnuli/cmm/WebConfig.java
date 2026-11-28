@@ -30,6 +30,20 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     @Override
+    public void addFormatters(org.springframework.format.FormatterRegistry registry) {
+        // 숫자(Long) 칸은 금액 공통 규칙으로 읽는다: 1,200,000 · 1200000원 · 120만 · 1억 2천만 (앞의 - 는 음수)
+        registry.addConverter(String.class, Long.class, s -> {
+            if (s == null || s.isBlank()) {
+                return null;
+            }
+            String t = s.strip();
+            boolean minus = t.startsWith("-");
+            Long v = egovframework.haengjeongnuli.cmm.text.Money.parse(minus ? t.substring(1) : t);
+            return v == null ? null : minus ? -v : v;
+        });
+    }
+
+    @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 내부망 밖(인터넷)에서 온 직원은 2단계 인증을 켠 사람만 (맨 먼저)
         registry.addInterceptor(externalAccessGate).addPathPatterns("/**");

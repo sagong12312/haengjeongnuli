@@ -293,9 +293,12 @@ public class FinanceController {
         visible(id, me);
         Long delta = null;
         if (amount != null) {
-            String t = amount.replace(",", "").replace("원", "").trim();
-            if (t.matches("-?\\d{1,13}")) {
-                delta = Long.valueOf(t);
+            // 증감액: 앞에 - 를 붙이면 줄이는 금액 (금액 꼴은 공통 규칙: 1,000 · 120만 · 1억 등)
+            String t = amount.strip();
+            boolean minus = t.startsWith("-") || t.startsWith("−");
+            Long v = egovframework.haengjeongnuli.cmm.text.Money.parseOrNull(minus ? t.substring(1) : (t.startsWith("+") ? t.substring(1) : t));
+            if (v != null && v <= 9_999_999_999_999L) {
+                delta = minus ? -v : v;
             }
         }
         Result r = changes.request(id, type, delta, round, carryKind, reason, me);
@@ -424,10 +427,6 @@ public class FinanceController {
         if (s == null) {
             return null;
         }
-        String t = s.replace(",", "").replace("원", "").trim();
-        if (!t.matches("\\d{1,15}")) {
-            return null;
-        }
-        return Long.parseLong(t);
+        return egovframework.haengjeongnuli.cmm.text.Money.parseOrNull(s);
     }
 }

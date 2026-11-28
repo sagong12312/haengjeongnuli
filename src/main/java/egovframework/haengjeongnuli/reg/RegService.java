@@ -32,7 +32,6 @@ public class RegService implements ApplicationRunner {
 
     public static final int PAGE_SIZE = 20;
     private static final Pattern PHONE = Pattern.compile("[0-9][0-9\\- ]{6,18}[0-9]");
-    private static final Pattern MONEY = Pattern.compile("-?[0-9][0-9,]{0,18}");
 
     /** 보는 사람 (SQL 에서 v.admin · v.dept · v.me 로 쓴다) */
     public static final class Viewer {
@@ -201,10 +200,15 @@ public class RegService implements ApplicationRunner {
                     }
                 }
                 case N -> {
-                    if (!MONEY.matcher(val).matches()) {
-                        return Result.fail(f.label() + "은(는) 숫자로 적어 주세요.");
+                    // 금액·숫자: 공통 규칙 (1,200,000 · 120만 · 1억 2천만 등)
+                    Long n;
+                    String sign = val.startsWith("-") ? "-" : "";
+                    try {
+                        n = egovframework.haengjeongnuli.cmm.text.Money.parse(sign.isEmpty() ? val : val.substring(1));
+                    } catch (IllegalArgumentException | ArithmeticException e) {
+                        return Result.fail(f.label() + ": " + e.getMessage());
                     }
-                    val = val.replace(",", "");
+                    val = sign + n;
                 }
                 case P -> {
                     if (!PHONE.matcher(val).matches()) {

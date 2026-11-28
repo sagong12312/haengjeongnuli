@@ -106,13 +106,13 @@ class PurchaseTest {
 
         // 견적: 한 곳뿐이면 사유 없이 고를 수 없다
         buyer.mvc().perform(multipart(url + "/quotes").file(new MockMultipartFile("file", "견적서.txt", "text/plain", "견적 3,100,000".getBytes()))
-                        .param("vendor", "가나가구").param("bizNo", "1234567890").param("amount", "3,100,000").param("quoteDate", LocalDate.now().toString()))
+                        .param("vendor", "가나가구").param("bizNo", "1234567891").param("amount", "3,100,000").param("quoteDate", LocalDate.now().toString()))
                 .andExpect(flash().attribute("message", containsString("견적을 넣었습니다")));
         long q1 = purchases.quotes(id).get(0).getQuoteId();
         buyer.mvc().perform(post(url + "/select").param("quoteId", "" + q1))
                 .andExpect(flash().attribute("message", containsString("1인 견적")));
         // 같은 사업자는 두 번 못 넣는다
-        buyer.mvc().perform(post(url + "/quotes").param("vendor", "가나가구2").param("bizNo", "123-45-67890").param("amount", "1")
+        buyer.mvc().perform(post(url + "/quotes").param("vendor", "가나가구2").param("bizNo", "123-45-67891").param("amount", "1")
                         .param("quoteDate", LocalDate.now().toString()))
                 .andExpect(flash().attribute("message", containsString("같은 사업자")));
         buyer.mvc().perform(post(url + "/quotes").param("vendor", "다라가구").param("amount", "2,800,000").param("quoteDate", LocalDate.now().toString()));

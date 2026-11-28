@@ -23,6 +23,31 @@ public class AssetVO {
     public String getDisposeMethod() { return disposeMethod; }
     public void setDisposeMethod(String disposeMethod) { this.disposeMethod = disposeMethod; }
 
+    private String category;
+    private String unit;
+    private String noteType;
+    private String note;
+    private String isbn;
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public String getUnit() { return unit == null ? "개" : unit; }
+    public void setUnit(String unit) { this.unit = unit; }
+    public String getNoteType() { return noteType; }
+    public void setNoteType(String noteType) { this.noteType = noteType; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+    public String getIsbn() { return isbn; }
+    public void setIsbn(String isbn) { this.isbn = isbn; }
+    public String getIsbnPretty() { return AssetStandard.isbnPretty(isbn); }
+    /** 비고 한 줄: "수리 중 (○○서비스센터)" */
+    public String getNoteLabel() {
+        String t = noteType == null || "없음".equals(noteType) ? "" : noteType;
+        if (note != null && !note.isBlank()) {
+            t = t.isEmpty() ? note : t + " (" + note + ")";
+        }
+        return t;
+    }
+
     private Long assetId;
     private String assetNo;
     private String name;

@@ -79,8 +79,13 @@ public class ContractService {
             return Result.fail("계약 상대자를 입력하세요.");
         }
         String biz = trim(in.getPartyBizNo());
-        if (biz != null && !biz.matches("\\d{3}-?\\d{2}-?\\d{5}")) {
-            return Result.fail("사업자등록번호는 000-00-00000 형식으로 입력하세요.");
+        if (biz != null) {
+            String norm = egovframework.haengjeongnuli.cmm.text.BizNo.normalize(biz);
+            if (norm == null) {
+                return Result.fail("사업자등록번호가 맞지 않습니다. 000-00-00000 꼴로, 사업자등록증의 번호를 그대로 적어 주세요.");
+            }
+            in.setPartyBizNo(norm);
+            biz = norm;
         }
         if (in.getAmount() <= 0) {
             return Result.fail("계약 금액을 입력하세요.");

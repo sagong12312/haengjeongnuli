@@ -35,11 +35,15 @@ public class ToolsController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end,
                         @RequestParam(required = false) Integer n, @RequestParam(required = false) String unit,
                         @RequestParam(defaultValue = "false") boolean firstDay,
-                        @RequestParam(required = false) Long amount, @RequestParam(defaultValue = "total") String vatMode,
+                        @RequestParam(required = false, name = "amount") String amountText, @RequestParam(defaultValue = "total") String vatMode,
                         @RequestParam(required = false) Double area, @RequestParam(defaultValue = "pyeong") String areaFrom,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
                         Model model) {
         LocalDate today = LocalDate.now();
+        Long amount = egovframework.haengjeongnuli.cmm.text.Money.parseOrNull(amountText);
+        if (amountText != null && !amountText.isBlank() && amount == null) {
+            model.addAttribute("toolError", "금액을 숫자로 적어 주세요 (예: 1,200,000 또는 120만).");
+        }
         model.addAttribute("today", today);
         model.addAttribute("tool", tool == null ? "" : tool);
         LocalDate s = start == null || start.getYear() < 1900 || start.getYear() > 2200 ? today : start;

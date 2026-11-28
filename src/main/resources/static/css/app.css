@@ -355,3 +355,7 @@ fieldset { min-width: 0; }
   /* 긴 낱말(주소·파일 이름 등)은 칸 안에서 줄을 바꾼다 */
   main { overflow-wrap: anywhere; }
 }
+
+/* 금액 칸 아래 한글 금액 · ISBN 확인 */
+.money-hint { display: block; margin-top: 4px; font-size: 14px; color: var(--text-3); }
+.money-hint.bad { color: var(--red-fg); font-weight: 700; }

@@ -86,11 +86,11 @@ class CertContractTest {
                         .param("amount", "15,000,000").param("contractDate", today))
                 .andExpect(flash().attribute("message", containsString("사업자등록번호")));
         m.perform(post("/finance/contracts").param("title", "사무용 의자 구매").param("contractKind", "물품").param("method", "수의계약")
-                        .param("privateReason", "시행령 제25조 해당 사유").param("party", "가나상사").param("partyBizNo", "123-45-67890")
+                        .param("privateReason", "시행령 제25조 해당 사유").param("party", "가나상사").param("partyBizNo", "123-45-67891")
                         .param("amount", "15,000,000").param("deposit", "20,000,000").param("contractDate", today))
                 .andExpect(flash().attribute("message", containsString("계약보증금")));
         m.perform(post("/finance/contracts").param("title", "사무용 의자 구매").param("contractKind", "물품").param("method", "수의계약")
-                        .param("privateReason", "시행령 제25조 해당 사유").param("party", "가나상사").param("partyBizNo", "123-45-67890")
+                        .param("privateReason", "시행령 제25조 해당 사유").param("party", "가나상사").param("partyBizNo", "123-45-67891")
                         .param("amount", "15,000,000").param("contractDate", today).param("endDate", LocalDate.now().plusDays(30).toString()))
                 .andExpect(flash().attribute("message", containsString("계약을 등록했습니다. 계약번호 계약-")));
 

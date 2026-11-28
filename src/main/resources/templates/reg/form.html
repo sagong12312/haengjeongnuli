@@ -20,7 +20,7 @@
             <option value="">— 고르세요 —</option>
             <option th:each="o : ${f.options}" th:value="${o}" th:text="${o}" th:selected="${o == cur}">값</option></select>
           <input th:if="${f.type == 'D'}" th:id="'f_' + ${f.key}" th:name="'f_' + ${f.key}" type="date" class="input" th:value="${cur}" th:required="${f.required}">
-          <input th:if="${f.type == 'N'}" th:id="'f_' + ${f.key}" th:name="'f_' + ${f.key}" class="input" inputmode="numeric" pattern="-?[0-9,]{1,19}"
+          <input th:if="${f.type == 'N'}" th:id="'f_' + ${f.key}" th:name="'f_' + ${f.key}" class="input" inputmode="numeric" th:attr="data-money=${#strings.contains(f.label, '원')} ? 'on' : 'off'"
                  th:maxlength="${f.maxLen()}" th:value="${cur}" th:required="${f.required}">
           <input th:if="${f.type == 'P'}" th:id="'f_' + ${f.key}" th:name="'f_' + ${f.key}" type="tel" class="input" maxlength="20" placeholder="010-1234-5678"
                  th:value="${cur}" th:required="${f.required}">

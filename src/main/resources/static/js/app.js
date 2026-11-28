@@ -239,3 +239,146 @@
     });
   });
 })();
+
+// 금액 칸 규격화: 1,200,000 · 120만 · 1억 2천만 처럼 적어도 칸을 벗어나면 1,200,000 꼴로 바꾸고, 아래에 한글 금액을 보여 준다.
+// 서버도 같은 규칙으로 읽으므로 스크립트가 없어도 된다.
+(function () {
+  var SEL = 'input[data-money], input[name=amount], input[name=unitPrice], input[name=estimatedAmount], input[name=deposit], '
+    + 'input[name=annualFee], input[name=appraised], input[name=price], input[name=fee], input[name=budget], input[name=cost], input[name=fine]';
+  function parse(v) {
+    var t = String(v || '').replace(/일금|₩|￦|원정?$|\s|,/g, '');
+    if (!t) return null;
+    if (/^\d{1,15}$/.test(t)) return Number(t);
+    var re = /(\d+(?:\.\d+)?)(조|억|만|천|백|십)?|(조|억|만)/g, m, total = 0, group = 0, pos = 0;
+    var BIG = { '조': 1e12, '억': 1e8, '만': 1e4 }, SMALL = { '천': 1000, '백': 100, '십': 10 };
+    while ((m = re.exec(t)) !== null) {
+      if (m.index !== pos) return NaN;
+      pos = re.lastIndex;
+      if (m[3]) { if (!group) return NaN; total += group * BIG[m[3]]; group = 0; continue; }
+      var n = Number(m[1]);
+      if (!m[2]) group += n;
+      else if (BIG[m[2]]) { total += (group + n) * BIG[m[2]]; group = 0; }
+      else group += n * SMALL[m[2]];
+    }
+    if (pos !== t.length) return NaN;
+    total += group;
+    return Math.round(total) === total && total <= 999999999999999 ? total : NaN;
+  }
+  var D = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'], S = ['', '십', '백', '천'], B = ['', '만', '억', '조'];
+  function korean(n) {
+    if (n === 0) return '영';
+    var out = '', g = 0;
+    while (n > 0 && g < B.length) {
+      var part = n % 10000, ps = '';
+      for (var i = 3; i >= 0; i--) { var d = Math.floor(part / Math.pow(10, i)) % 10; if (d) ps += D[d] + S[i]; }
+      if (part) out = ps + B[g] + out;
+      n = Math.floor(n / 10000); g++;
+    }
+    return out;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(SEL), function (input) {
+    if (input.type === 'hidden' || input.getAttribute('data-money') === 'off') return;
+    var hint = document.createElement('small');
+    hint.className = 'money-hint';
+    hint.setAttribute('aria-live', 'polite');
+    input.insertAdjacentElement('afterend', hint);
+    function show(fix) {
+      var raw = input.value.trim();
+      var neg = /^[-−]/.test(raw);
+      var v = parse(neg ? raw.slice(1) : raw);
+      if (v === null) { hint.textContent = ''; input.setCustomValidity(''); return; }
+      if (isNaN(v)) { hint.textContent = '금액을 숫자로 적어 주세요 (예: 1,200,000 또는 120만)'; hint.classList.add('bad'); input.setCustomValidity('금액을 숫자로 적어 주세요'); return; }
+      hint.classList.remove('bad');
+      input.setCustomValidity('');
+      hint.textContent = (neg ? '마이너스 ' : '') + '일금 ' + korean(v) + '원 (₩' + v.toLocaleString('ko-KR') + ')';
+      if (fix) input.value = (neg ? '-' : '') + v.toLocaleString('ko-KR');
+    }
+    input.addEventListener('input', function () { show(false); });
+    input.addEventListener('blur', function () { show(true); });
+    if (input.value) show(true);
+  });
+})();
+
+// 물품 분류: 고른 분류에 맞는 규격 예시를 보여 주고, 도서일 때만 ISBN 칸을 필수로
+(function () {
+  var cat = document.querySelector('[data-asset-category]');
+  if (!cat) return;
+  var spec = document.getElementById('asp');
+  var isbnField = document.querySelector('[data-isbn-field]');
+  var isbn = document.getElementById('aisbn');
+  var unit = document.getElementById('aun');
+  function apply() {
+    var o = cat.options[cat.selectedIndex];
+    if (spec && o) spec.placeholder = o.getAttribute('data-spec-hint') || '';
+    var book = cat.value === '도서';
+    if (isbnField) isbnField.hidden = !book;
+    if (isbn) { isbn.required = book; if (!book) isbn.value = ''; }
+    if (book && unit && unit.value === '개') unit.value = '권';
+  }
+  cat.addEventListener('change', apply);
+  apply();
+  // ISBN 확인 숫자 바로 검사
+  if (isbn) {
+    var msg = document.createElement('small');
+    msg.className = 'money-hint';
+    isbn.insertAdjacentElement('afterend', msg);
+    isbn.addEventListener('input', function () {
+      var t = isbn.value.toUpperCase().replace(/ISBN|[\s\-:]/g, ''), ok = false;
+      if (/^\d{13}$/.test(t)) {
+        var s = 0; for (var i = 0; i < 12; i++) s += (+t[i]) * (i % 2 ? 3 : 1);
+        ok = (10 - s % 10) % 10 === +t[12] && /^97[89]/.test(t);
+      } else if (/^\d{9}[\dX]$/.test(t)) {
+        var s2 = 0; for (var j = 0; j < 9; j++) s2 += (+t[j]) * (10 - j);
+        ok = (s2 + (t[9] === 'X' ? 10 : +t[9])) % 11 === 0;
+      }
+      msg.textContent = !t ? '' : ok ? '올바른 ISBN 입니다.' : 'ISBN 숫자가 맞지 않습니다. 다시 확인해 주세요.';
+      msg.classList.toggle('bad', !!t && !ok);
+      isbn.setCustomValidity(t && !ok ? 'ISBN 숫자가 맞지 않습니다' : '');
+    });
+  }
+})();
+
+// 전화번호·사업자등록번호 규격화: 칸을 벗어나면 010-1234-5678 · 123-45-67891 꼴로 맞추고, 사업자등록번호는 확인 숫자도 본다
+(function () {
+  function tel(v) {
+    var n = v.replace(/\D/g, '');
+    if (/^02/.test(n)) {
+      if (n.length === 9) return n.slice(0, 2) + '-' + n.slice(2, 5) + '-' + n.slice(5);
+      if (n.length === 10) return n.slice(0, 2) + '-' + n.slice(2, 6) + '-' + n.slice(6);
+    } else if (/^(1[5-9]\d\d)/.test(n) && n.length === 8) {
+      return n.slice(0, 4) + '-' + n.slice(4);
+    } else if (n.length === 10) {
+      return n.slice(0, 3) + '-' + n.slice(3, 6) + '-' + n.slice(6);
+    } else if (n.length === 11) {
+      return n.slice(0, 3) + '-' + n.slice(3, 7) + '-' + n.slice(7);
+    }
+    return v.trim();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=tel], input[name=phone], input[name=mobile], input[name=contact][inputmode=tel]'), function (i) {
+    i.addEventListener('blur', function () { if (i.value) i.value = tel(i.value); });
+  });
+  var W = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+  function bizOk(d) {
+    if (!/^\d{10}$/.test(d)) return false;
+    var s = 0;
+    for (var k = 0; k < 9; k++) s += (+d[k]) * W[k];
+    s += Math.floor((+d[8]) * 5 / 10);
+    return (10 - s % 10) % 10 === +d[9];
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=bizNo], input[name=partyBizNo]'), function (i) {
+    var msg = document.createElement('small');
+    msg.className = 'money-hint';
+    i.insertAdjacentElement('afterend', msg);
+    function check(fix) {
+      var d = i.value.replace(/[\s\-]/g, '');
+      if (!d) { msg.textContent = ''; i.setCustomValidity(''); return; }
+      var ok = bizOk(d);
+      msg.textContent = ok ? '올바른 사업자등록번호입니다.' : '사업자등록번호가 맞지 않습니다 (000-00-00000).';
+      msg.classList.toggle('bad', !ok);
+      i.setCustomValidity(ok ? '' : '사업자등록번호가 맞지 않습니다');
+      if (ok && fix) i.value = d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5);
+    }
+    i.addEventListener('input', function () { check(false); });
+    i.addEventListener('blur', function () { check(true); });
+  });
+})();

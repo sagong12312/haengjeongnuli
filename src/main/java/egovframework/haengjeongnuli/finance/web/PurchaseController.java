@@ -248,6 +248,9 @@ public class PurchaseController {
         model.addAttribute("purchaseId", purchase);
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("disposeMethods", AssetVO.DISPOSE_METHODS);
+        model.addAttribute("categories", egovframework.haengjeongnuli.finance.service.AssetStandard.CATEGORIES);
+        model.addAttribute("units", egovframework.haengjeongnuli.finance.service.AssetStandard.UNITS);
+        model.addAttribute("noteTypes", egovframework.haengjeongnuli.finance.service.AssetStandard.NOTE_TYPES);
         model.addAttribute("checkedThisYear", ap.checkedThisYear());
         return "finance/assets";
     }
@@ -255,12 +258,12 @@ public class PurchaseController {
     @GetMapping("/finance/assets.csv")
     public ResponseEntity<byte[]> assetsCsv(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String dept,
                                             @RequestParam(required = false) String status, @RequestParam(required = false) String q) {
-        Csv csv = Csv.of("물품번호", "품명", "규격", "수량", "단가", "금액", "취득일", "구매번호", "부서", "위치", "사용자", "상태",
-                "최근 재물조사", "확인한 사람", "처분일", "처분 사유");
+        Csv csv = Csv.of("물품번호", "분류", "품명", "규격", "ISBN", "수량", "단위", "단가", "금액", "취득일", "구매번호", "부서", "위치", "사용자", "상태",
+                "비고 구분", "비고", "최근 재물조사", "확인한 사람", "처분일", "처분 사유");
         for (AssetVO a : purchases.assetList(me, dept, status, q)) {
-            csv.row(a.getAssetNo(), a.getName(), a.getSpec(), a.getQuantity(), a.getUnitPrice(), a.getTotal(), a.getAcquiredDate(), a.getPurNo(),
-                    a.getDeptName(), a.getLocation(), a.getUserName(), a.getStatusLabel(), a.getLastCheckedAt(), a.getLastCheckedBy(),
-                    a.getDisposedAt(), a.getDisposeReason());
+            csv.row(a.getAssetNo(), a.getCategory(), a.getName(), a.getSpec(), a.getIsbn(), a.getQuantity(), a.getUnit(), a.getUnitPrice(), a.getTotal(),
+                    a.getAcquiredDate(), a.getPurNo(), a.getDeptName(), a.getLocation(), a.getUserName(), a.getStatusLabel(), a.getNoteType(), a.getNote(),
+                    a.getLastCheckedAt(), a.getLastCheckedBy(), a.getDisposedAt(), a.getDisposeReason());
         }
         audit.record(AuditAction.FIN_EXPORT, "물품대장", dept);
         return csv.download("물품대장.csv");
@@ -272,10 +275,20 @@ public class PurchaseController {
                            @RequestParam(required = false) String unitPrice,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate acquiredDate,
                            @RequestParam(required = false) Long purchaseId, @RequestParam(required = false) String location,
-                           @RequestParam(required = false) String userName, RedirectAttributes ra) {
+                           @RequestParam(required = false) String userName,
+                           @RequestParam(required = false) String category, @RequestParam(required = false) String unit,
+                           @RequestParam(required = false) String specMaker, @RequestParam(required = false) String specModel,
+                           @RequestParam(required = false) String noteType, @RequestParam(required = false) String note,
+                           @RequestParam(required = false) String isbn, RedirectAttributes ra) {
         AssetVO in = new AssetVO();
         in.setName(name);
-        in.setSpec(spec);
+        // 규격: 제조사 / 모델 / 세부 규격
+        in.setSpec(egovframework.haengjeongnuli.finance.service.AssetStandard.spec(specMaker, specModel, spec));
+        in.setCategory(category);
+        in.setUnit(unit);
+        in.setNoteType(noteType);
+        in.setNote(note);
+        in.setIsbn(isbn);
         Long qty = money(quantity);
         in.setQuantity(qty == null || qty > Integer.MAX_VALUE ? -1 : qty.intValue());
         Long price = money(unitPrice);
@@ -292,11 +305,13 @@ public class PurchaseController {
         return r.ok() && purchaseId != null ? "redirect:/finance/purchases/" + purchaseId : "redirect:/finance/assets";
     }
 
-    @PostMapping("/finance/assets/{id:\\d+}/{action:place|check|status|dispose}")
+    @PostMapping("/finance/assets/{id:\\d+}/{action:place|check|status|dispose|note}")
     public String assetAction(@AuthenticationPrincipal LoginUser me, @PathVariable long id, @PathVariable String action,
                               @RequestParam(required = false) String location, @RequestParam(required = false) String userName,
                               @RequestParam(required = false) String status, @RequestParam(required = false) String reason,
-                              @RequestParam(required = false) String method, @RequestParam(required = false) Integer page, @RequestParam(required = false) String fStatus,
+                              @RequestParam(required = false) String method, @RequestParam(required = false) String noteType,
+                              @RequestParam(required = false) String note,
+                              @RequestParam(required = false) Integer page, @RequestParam(required = false) String fStatus,
                               @RequestParam(required = false) String fq, @RequestParam(required = false) String fDept,
                               RedirectAttributes ra) {
         AssetVO a = purchases.asset(id);
@@ -307,10 +322,11 @@ public class PurchaseController {
             case "place" -> purchases.moveAsset(id, location, userName, me);
             case "check" -> purchases.checkAsset(id, me);
             case "status" -> purchases.setAssetStatus(id, status, me);
+            case "note" -> purchases.setAssetNote(id, noteType, note, me);
             default -> purchases.disposeAsset(id, method, reason, me);
         };
         if (r.ok()) {
-            audit.record(AuditAction.ASSET_SAVE, "물품 " + a.getAssetNo(), action + " " + nz(location) + nz(userName) + nz(status) + nz(method) + nz(reason));
+            audit.record(AuditAction.ASSET_SAVE, "물품 " + a.getAssetNo(), action + " " + nz(location) + nz(userName) + nz(status) + nz(method) + nz(reason) + nz(noteType) + nz(note));
         }
         ra.addFlashAttribute("message", r.message());
         return "redirect:" + assetsUrl(page, fStatus, fq, fDept);
@@ -360,7 +376,6 @@ public class PurchaseController {
         if (s == null || s.isBlank()) {
             return null;
         }
-        String t = s.replace(",", "").replace("원", "").trim();
-        return t.matches("\\d{1,15}") ? Long.valueOf(t) : -1L;
+        return egovframework.haengjeongnuli.cmm.text.Money.parseOrMinus(s);
     }
 }

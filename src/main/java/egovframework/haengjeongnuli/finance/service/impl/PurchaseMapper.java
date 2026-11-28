@@ -145,14 +145,15 @@ public interface PurchaseMapper {
 
     String A_COLS = "A.ASSET_ID, A.ASSET_NO, A.NAME, A.SPEC, A.QUANTITY, A.UNIT_PRICE, A.ACQUIRED_DATE, A.PURCHASE_ID, A.DEPT_NAME, "
             + "A.LOCATION, A.USER_NAME, A.STATUS, A.LAST_CHECKED_AT, A.LAST_CHECKED_BY, A.DISPOSED_AT, A.DISPOSE_REASON, A.CREATED_BY, "
-            + "A.CREATED_AT, P.PUR_NO, A.IDLE_DOC_ID, A.DISPOSE_METHOD ";
+            + "A.CREATED_AT, P.PUR_NO, A.IDLE_DOC_ID, A.DISPOSE_METHOD, A.CATEGORY, A.UNIT, A.NOTE_TYPE, A.NOTE, A.ISBN ";
 
     @Select("SELECT SEQ_ASSET.NEXTVAL FROM DUAL")
     long nextAssetId();
 
     @Insert("INSERT INTO ASSET (ASSET_ID, ASSET_NO, NAME, SPEC, QUANTITY, UNIT_PRICE, ACQUIRED_DATE, PURCHASE_ID, DEPT_NAME, LOCATION, "
-            + "USER_NAME, STATUS, CREATED_BY, CREATED_AT) VALUES (#{assetId}, #{assetNo}, #{name}, #{spec}, #{quantity}, #{unitPrice}, "
-            + "#{acquiredDate}, #{purchaseId, jdbcType=NUMERIC}, #{deptName}, #{location}, #{userName}, 'USE', #{createdBy}, #{createdAt})")
+            + "USER_NAME, STATUS, CREATED_BY, CREATED_AT, CATEGORY, UNIT, NOTE_TYPE, NOTE, ISBN) VALUES (#{assetId}, #{assetNo}, #{name}, #{spec}, #{quantity}, #{unitPrice}, "
+            + "#{acquiredDate}, #{purchaseId, jdbcType=NUMERIC}, #{deptName}, #{location}, #{userName}, 'USE', #{createdBy}, #{createdAt}, "
+            + "#{category, jdbcType=VARCHAR}, #{unit, jdbcType=VARCHAR}, #{noteType, jdbcType=VARCHAR}, #{note, jdbcType=VARCHAR}, #{isbn, jdbcType=VARCHAR})")
     void insertAsset(AssetVO a);
 
     String A_WHERE = "WHERE 1 = 1 "
@@ -160,7 +161,8 @@ public interface PurchaseMapper {
             + "<if test='status != null'>AND A.STATUS = #{status} </if>"
             + "<if test='status == null'>AND A.STATUS &lt;&gt; 'DISPOSED' </if>"
             + "<if test='q != null'>AND (A.NAME LIKE #{q} ESCAPE '\\' OR A.ASSET_NO LIKE #{q} ESCAPE '\\' OR A.LOCATION LIKE #{q} ESCAPE '\\' "
-            + "OR A.USER_NAME LIKE #{q} ESCAPE '\\') </if>";
+            + "OR A.USER_NAME LIKE #{q} ESCAPE '\\' OR A.SPEC LIKE #{q} ESCAPE '\\' OR A.NOTE LIKE #{q} ESCAPE '\\' OR A.ISBN LIKE #{q} ESCAPE '\\' "
+            + "OR A.CATEGORY LIKE #{q} ESCAPE '\\' OR A.NOTE_TYPE LIKE #{q} ESCAPE '\\') </if>";
 
     @Select("<script>SELECT " + A_COLS + "FROM ASSET A LEFT JOIN PURCHASE P ON P.PURCHASE_ID = A.PURCHASE_ID " + A_WHERE
             + "ORDER BY A.ASSET_ID DESC</script>")
@@ -191,6 +193,9 @@ public interface PurchaseMapper {
 
     @Update("UPDATE ASSET SET LOCATION = #{location}, USER_NAME = #{userName} WHERE ASSET_ID = #{id} AND STATUS <> 'DISPOSED'")
     int updatePlace(@Param("id") long id, @Param("location") String location, @Param("userName") String userName);
+
+    @Update("UPDATE ASSET SET NOTE_TYPE = #{noteType, jdbcType=VARCHAR}, NOTE = #{note, jdbcType=VARCHAR} WHERE ASSET_ID = #{id} AND STATUS <> 'DISPOSED'")
+    int updateNote(@Param("id") long id, @Param("noteType") String noteType, @Param("note") String note);
 
     /** 재물조사: 실물을 확인했다 */
     @Update("UPDATE ASSET SET LAST_CHECKED_AT = #{on}, LAST_CHECKED_BY = #{by} WHERE ASSET_ID = #{id} AND STATUS <> 'DISPOSED'")

@@ -82,12 +82,20 @@ public class PurchaseService {
     public AssetPage assetPage(LoginUser me, String dept, String status, String q, int page) {
         String d = scope(me, dept);
         String st = assetStatus(status);
-        String like = like(q);
+        String like = like(assetQuery(q));
         Map<String, Object> sum = mapper.summarizeAssets(d, st, like, LocalDate.now().withDayOfYear(1));
         int total = ((Number) sum.get("count")).intValue();
         int[] w = window(total, page);
         return new AssetPage(new Page<>(mapper.selectAssetPage(d, st, like, w[2], w[3]), total, w[0], w[1]),
                 ((Number) sum.get("total")).longValue(), ((Number) sum.get("checked")).longValue());
+    }
+
+    /** ISBN 처럼 숫자·하이픈만 적었으면 하이픈을 빼고 찾는다 (대장에는 13자리 숫자로 저장) */
+    static String assetQuery(String q) {
+        if (q != null && q.strip().matches("(?i)(ISBN)?[\\d\\-\\s]{10,}X?")) {
+            return q.toUpperCase().replace("ISBN", "").replaceAll("[\\s\\-]", "");
+        }
+        return q;
     }
 
     private static String assetStatus(String status) {
@@ -200,11 +208,11 @@ public class PurchaseService {
         }
         String biz = trim(bizNo);
         if (biz != null) {
-            if (!biz.matches("\\d{3}-?\\d{2}-?\\d{5}")) {
-                return Result.fail("사업자등록번호는 000-00-00000 형식으로 입력하세요.");
+            String norm = egovframework.haengjeongnuli.cmm.text.BizNo.normalize(biz);
+            if (norm == null) {
+                return Result.fail("사업자등록번호가 맞지 않습니다. 000-00-00000 꼴로, 사업자등록증의 번호를 그대로 적어 주세요.");
             }
-            String digits = biz.replace("-", "");
-            biz = digits.substring(0, 3) + "-" + digits.substring(3, 5) + "-" + digits.substring(5);
+            biz = norm;
             String b = biz;
             if (existing.stream().anyMatch(q -> b.equals(q.getBizNo()))) {
                 return Result.fail("같은 사업자의 견적이 이미 있습니다. 한 업체는 한 번만 넣으세요.");
@@ -422,7 +430,7 @@ public class PurchaseService {
     // ===== 물품대장 =====
 
     public List<AssetVO> assetList(LoginUser me, String dept, String status, String q) {
-        return mapper.selectAssets(scope(me, dept), assetStatus(status), like(q));
+        return mapper.selectAssets(scope(me, dept), assetStatus(status), like(assetQuery(q)));
     }
 
     public AssetVO asset(long id) {
@@ -464,6 +472,31 @@ public class PurchaseService {
         if ((loc != null && loc.length() > 200) || (user != null && user.length() > 100)) {
             return Result.fail("위치는 200자, 사용자는 100자 이내로 입력하세요.");
         }
+        // 규격화: 분류·단위·비고 구분은 정해진 값에서, 도서는 ISBN
+        String category = in.getCategory() == null || in.getCategory().isBlank() ? "기타" : in.getCategory();
+        if (!AssetStandard.category(category)) {
+            return Result.fail("물품 분류를 목록에서 고르세요.");
+        }
+        String unit = in.getUnit() == null || in.getUnit().isBlank() ? "개" : in.getUnit();
+        if (!AssetStandard.UNITS.contains(unit)) {
+            return Result.fail("단위를 목록에서 고르세요.");
+        }
+        String noteProblem = checkNote(in.getNoteType(), in.getNote());
+        if (noteProblem != null) {
+            return Result.fail(noteProblem);
+        }
+        String isbn = null;
+        if ("도서".equals(category)) {
+            if (in.getIsbn() == null || in.getIsbn().isBlank()) {
+                return Result.fail("도서는 ISBN 을 적어 주세요 (책 뒤표지 바코드 위의 13자리 또는 10자리 번호).");
+            }
+            isbn = AssetStandard.isbn(in.getIsbn());
+            if (isbn == null) {
+                return Result.fail("ISBN 이 맞지 않습니다. 13자리(978·979로 시작) 또는 10자리 번호를 그대로 적어 주세요.");
+            }
+        } else if (in.getIsbn() != null && !in.getIsbn().isBlank()) {
+            return Result.fail("ISBN 은 분류가 '도서'일 때만 적습니다.");
+        }
         if (in.getPurchaseId() != null) {
             mapper.lock(in.getPurchaseId());
             PurchaseVO p = get(in.getPurchaseId());
@@ -488,6 +521,11 @@ public class PurchaseService {
         a.setDeptName(me.dept());
         a.setLocation(loc);
         a.setUserName(user);
+        a.setCategory(category);
+        a.setUnit(unit);
+        a.setNoteType(in.getNoteType() == null || in.getNoteType().isBlank() || "없음".equals(in.getNoteType()) ? null : in.getNoteType());
+        a.setNote(trim(in.getNote()));
+        a.setIsbn(isbn);
         a.setCreatedBy(me.getLoginId());
         a.setCreatedAt(LocalDateTime.now());
         mapper.insertAsset(a);
@@ -507,6 +545,37 @@ public class PurchaseService {
         }
         mapper.updatePlace(id, loc, user);
         return Result.ok("위치·사용자를 고쳤습니다.", id);
+    }
+
+    /** 비고 규칙: 구분은 목록에서, '기타'면 내용을 꼭, 내용은 200자까지 */
+    static String checkNote(String noteType, String note) {
+        String type = noteType == null || noteType.isBlank() ? "없음" : noteType;
+        if (!AssetStandard.NOTE_TYPES.contains(type)) {
+            return "비고 구분을 목록에서 고르세요.";
+        }
+        String n = note == null ? "" : note.strip();
+        if ("기타".equals(type) && n.isEmpty()) {
+            return "비고 구분이 '기타'이면 비고 내용을 적어 주세요.";
+        }
+        if (n.length() > 200) {
+            return "비고 내용은 200자 이내로 적어 주세요.";
+        }
+        return null;
+    }
+
+    @Transactional
+    public Result setAssetNote(long id, String noteType, String note, LoginUser me) {
+        AssetVO a = asset(id);
+        if (!canEditAsset(a, me)) {
+            return Result.fail("처분하지 않은 우리 부서 물품만 고칠 수 있습니다.");
+        }
+        String problem = checkNote(noteType, note);
+        if (problem != null) {
+            return Result.fail(problem);
+        }
+        String type = noteType == null || noteType.isBlank() || "없음".equals(noteType) ? null : noteType;
+        mapper.updateNote(id, type, trim(note));
+        return Result.ok("비고를 고쳤습니다.", id);
     }
 
     /** 재물조사: 실물을 확인했다고 기록한다 */

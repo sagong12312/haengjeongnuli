@@ -81,7 +81,8 @@ class HrDutyTest {
     void 연가_신청부터_결재까지() throws Exception {
         Staff me = staff("신청자", LocalDate.of(2020, 3, 1));
         Staff boss = staff("과장", LocalDate.of(2010, 1, 1));
-        LocalDate d1 = workday(LocalDate.now().plusDays(7));
+        // 다음 해 3월로 잡아, 어느 날 돌려도 '남은 연가를 넘는' 기간(연말까지)이 충분히 길게
+        LocalDate d1 = workday(LocalDate.of(LocalDate.now().getYear() + 1, 3, 2));
         LocalDate d2 = workday(d1.plusDays(1));
         int year = d1.getYear();
         double before = dutyService.leave(me.u(), year).remaining();
