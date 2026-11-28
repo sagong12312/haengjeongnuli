@@ -31,9 +31,42 @@ function Step([string]$name, [scriptblock]$work) {
     }
 }
 
+# hosts 파일 읽기·쓰기: 백신·다른 프로그램이 잠깐 붙잡고 있어도 되게, 함께 열기를 허용하고 몇 번 다시 해 본다
+function Read-HostsLines {
+    if (-not (Test-Path $hosts)) { return ,@() }
+    for ($i = 0; $i -lt 8; $i++) {
+        try {
+            $fs = [System.IO.File]::Open($hosts, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+            try {
+                $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::Default, $true)
+                $text = $sr.ReadToEnd()
+                $sr.Close()
+            } finally { $fs.Close() }
+            return ,@($text -split "`r?`n")
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    throw 'hosts 파일을 읽지 못했습니다 (다른 프로그램이 붙잡고 있음)'
+}
+
+function Write-HostsLines($lines) {
+    $tmp = Join-Path $workDir 'hosts.new'
+    [System.IO.File]::WriteAllText($tmp, (($lines | Where-Object { $_ -ne $null }) -join "`r`n") + "`r`n", [System.Text.Encoding]::ASCII)
+    $item = Get-Item $hosts -ErrorAction SilentlyContinue
+    $wasReadOnly = $false
+    if ($item -and $item.IsReadOnly) { $wasReadOnly = $true; $item.IsReadOnly = $false }
+    $last = $null
+    for ($i = 0; $i -lt 10; $i++) {
+        try { [System.IO.File]::Copy($tmp, $hosts, $true); $last = $null; break } catch { $last = $_; Start-Sleep -Milliseconds 700 }
+    }
+    if ($wasReadOnly) { try { (Get-Item $hosts).IsReadOnly = $true } catch { } }
+    Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+    if ($last) {
+        throw ('hosts 파일에 쓰지 못했습니다. Windows 보안(백신)이 hosts 파일을 보호하고 있을 수 있습니다. 브라우저 정책과 DNS 로는 막힙니다. (' + $last.Exception.Message + ')')
+    }
+}
+
 function Strip-Hosts {
-    $lines = @()
-    if (Test-Path $hosts) { $lines = @(Get-Content -Path $hosts) }
+    $lines = Read-HostsLines
     $out = New-Object System.Collections.Generic.List[string]
     $skip = $false
     foreach ($l in $lines) {
@@ -78,7 +111,7 @@ function Show-Status {
     if (Test-Path $ffBlock) { $ffn = @((Get-Item $ffBlock).Property).Count }
     if ($ffn -gt 0) { Write-Host ("  [정상] Firefox 차단 목록 $ffn" + '개') -ForegroundColor Green } else { Write-Host '  [없음] Firefox 차단 목록' -ForegroundColor Yellow }
     $h = @()
-    if (Test-Path $hosts) { $h = @(Get-Content -Path $hosts) }
+    try { $h = Read-HostsLines } catch { Write-Host '  [확인 못함] hosts 파일을 읽지 못했습니다' -ForegroundColor Yellow }
     if ($h -contains $begin) { Write-Host '  [정상] hosts 파일에 차단 목록이 있습니다' -ForegroundColor Green } else { Write-Host '  [없음] hosts 파일 차단 목록' -ForegroundColor Red; $okAll = $false }
     if ($domains.Count -gt 0) {
         $test = $domains[0]
@@ -125,7 +158,7 @@ if ($Remove) {
     }
     Step 'hosts 파일 되돌리기' {
         $kept = Strip-Hosts
-        Set-Content -Path $hosts -Value $kept -Encoding ASCII
+        Write-HostsLines $kept
     }
     Step '차단 안내 프로그램 지우기' {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -181,12 +214,12 @@ Step 'Firefox 차단 정책' {
 
 # 3) hosts 파일: 다른 브라우저·프로그램도 목록의 사이트를 이 PC(127.0.0.1)로
 Step 'hosts 파일' {
-    Copy-Item $hosts "$hosts.haengjeongnuli.bak" -Force -ErrorAction SilentlyContinue
+    try { [System.IO.File]::WriteAllLines("$hosts.haengjeongnuli.bak", [string[]](Read-HostsLines)) } catch { Log ('hosts 백업 건너뜀 ' + $_.Exception.Message) }
     $kept = Strip-Hosts
     $kept.Add($begin)
     foreach ($d in $domains) { $kept.Add("127.0.0.1 $d"); $kept.Add("127.0.0.1 www.$d") }
     $kept.Add($end)
-    Set-Content -Path $hosts -Value $kept -Encoding ASCII
+    Write-HostsLines $kept
 }
 
 # 4) 차단 안내 프로그램: 이 PC 의 80 번(http)으로 온 접속을 행정누리 차단 안내 화면으로 (127.0.0.1 에서만 받음)
