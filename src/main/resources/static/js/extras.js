@@ -260,3 +260,9 @@
     });
   });
 })();
+
+// 비밀번호 다시 확인 뒤: 멈췄던 관리 작업을 바로 이어서 보낸다
+(function () {
+  var f = document.querySelector('form[data-auto-post]');
+  if (f) setTimeout(function () { f.submit(); }, 300);
+})();

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('하던 작업 이어서 하기')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main class="page">
+  <h1>비밀번호를 확인했습니다</h1>
+  <p class="hint">하려던 관리 작업을 이어서 합니다. 잠시 뒤 넘어가지 않으면 아래 단추를 누르세요.</p>
+  <form th:action="@{${pending.path}}" method="post" data-auto-post class="panel">
+    <th:block th:each="e : ${pending.params}">
+      <input th:each="v : ${e.value}" type="hidden" th:name="${e.key}" th:value="${v}">
+    </th:block>
+    <button type="submit" class="btn btn-primary">이어서 하기</button>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

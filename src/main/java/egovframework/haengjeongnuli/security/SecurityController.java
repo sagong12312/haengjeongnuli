@@ -147,6 +147,14 @@ public class SecurityController {
         session.removeAttribute(SecurityWeb.REAUTH_FAILS);
         session.setAttribute(SecurityWeb.REAUTH_AT, Instant.now());
         audit.record(AuditAction.REAUTH, me.getLoginId(), "성공");
+        // 멈췄던 작업이 있으면 그대로 이어서 한다 (10분 안, 관리 화면 작업만)
+        Object pending = session.getAttribute(SecurityWeb.REAUTH_PENDING);
+        session.removeAttribute(SecurityWeb.REAUTH_PENDING);
+        if (pending instanceof SecurityWeb.PendingAction pa && pa.path().startsWith("/admin/") && !pa.path().contains("//")
+                && pa.at().isAfter(Instant.now().minusSeconds(600))) {
+            model.addAttribute("pending", pa);
+            return "user/reauth-continue";
+        }
         ra.addFlashAttribute("message", "확인했습니다. " + reauth.minutes() + "분 동안 관리 작업을 할 수 있습니다. 하려던 작업을 다시 눌러 주세요.");
         return "redirect:" + safeNext(next);
     }

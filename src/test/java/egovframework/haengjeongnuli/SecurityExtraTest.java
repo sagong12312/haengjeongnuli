@@ -363,4 +363,31 @@ class SecurityExtraTest {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }
     }
+
+    @Test
+    void 비밀번호를_다시_확인하면_멈췄던_관리_작업을_이어서_한다() throws Exception {
+        SecurityWeb.Reauth reauth = new SecurityWeb.Reauth(10);
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/admin/site-block/preset");
+        req.addParameter("_csrf", "secret-token");
+        req.addParameter("note", "기본 <목록>");
+        assertThat(reauth.preHandle(req, new MockHttpServletResponse(), null)).isFalse();
+        Object pending = req.getSession().getAttribute(SecurityWeb.REAUTH_PENDING);
+        assertThat(pending).isInstanceOf(SecurityWeb.PendingAction.class);
+        assertThat(((SecurityWeb.PendingAction) pending).params()).containsKey("note").doesNotContainKey("_csrf");
+
+        // 파일 올리기는 다시 보낼 수 없으므로 기억하지 않는다
+        MockHttpServletRequest up = new MockHttpServletRequest("POST", "/admin/security-apps/1/file");
+        up.setContentType("multipart/form-data; boundary=x");
+        reauth.preHandle(up, new MockHttpServletResponse(), null);
+        assertThat(up.getSession().getAttribute(SecurityWeb.REAUTH_PENDING)).isNull();
+
+        // 맞는 비밀번호(시험 관리자는 x) → 이어서 하기 화면: 같은 주소·같은 값으로 다시 보낸다 (값은 글자로만)
+        org.springframework.mock.web.MockHttpSession session = new org.springframework.mock.web.MockHttpSession();
+        session.setAttribute(SecurityWeb.REAUTH_PENDING, pending);
+        String html = TestUsers.mvcAs(ctx, TestUsers.admin()).perform(post("/reauth").session(session).param("password", "x").param("next", "/admin/site-block"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("action=\"/admin/site-block/preset\"").contains("data-auto-post").contains("name=\"note\"")
+                .contains("기본 &lt;목록&gt;").doesNotContain("secret-token");
+        assertThat(session.getAttribute(SecurityWeb.REAUTH_PENDING)).isNull();
+    }
 }

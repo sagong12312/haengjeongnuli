@@ -118,6 +118,14 @@ public final class SecurityWeb {
      * 시스템 관리 화면에서 바꾸는 요청(POST)은 최근 N분 안에 비밀번호를 다시 확인했어야 한다.
      * 자리를 비운 사이 다른 사람이 계정·권한을 바꾸는 것을 막는다. N=0 이면 끈다.
      */
+    /** 재인증 때문에 멈춘 관리 작업 (비밀번호 확인 뒤 이어서 한다) */
+    public static final String REAUTH_PENDING = "REAUTH_PENDING";
+
+    public record PendingAction(String path, java.util.Map<String, java.util.List<String>> params, Instant at) implements java.io.Serializable {
+        public String getPath() { return path; }
+        public java.util.Map<String, java.util.List<String>> getParams() { return params; }
+    }
+
     @Component
     public static class Reauth implements HandlerInterceptor {
         private final int minutes;
@@ -139,6 +147,30 @@ public final class SecurityWeb {
             Object at = s == null ? null : s.getAttribute(REAUTH_AT);
             if (at instanceof Instant i && i.isAfter(Instant.now().minusSeconds(minutes * 60L))) {
                 return true;
+            }
+            // 하려던 작업(파일 올리기 제외)을 기억해 두었다가, 비밀번호 확인 뒤 그대로 이어서 한다
+            if (s == null) {
+                s = request.getSession(true);
+            }
+            String ct = request.getContentType();
+            boolean multipart = ct != null && ct.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/");
+            if (!multipart && request.getRequestURI().startsWith(request.getContextPath() + "/admin/")) {
+                java.util.Map<String, java.util.List<String>> params = new java.util.LinkedHashMap<>();
+                int size = 0;
+                for (java.util.Map.Entry<String, String[]> e : request.getParameterMap().entrySet()) {
+                    if ("_csrf".equals(e.getKey())) {
+                        continue;
+                    }
+                    params.put(e.getKey(), java.util.List.of(e.getValue()));
+                    for (String v : e.getValue()) {
+                        size += e.getKey().length() + (v == null ? 0 : v.length());
+                    }
+                }
+                if (size <= 20_000) {
+                    s.setAttribute(REAUTH_PENDING, new PendingAction(request.getRequestURI().substring(request.getContextPath().length()), params, Instant.now()));
+                }
+            } else {
+                s.removeAttribute(REAUTH_PENDING);
             }
             String back = request.getHeader("Referer");
             String path = request.getContextPath();
