@@ -31,6 +31,10 @@ app:
     dormant-cron: "-"
   desk:
     loan-cron: "-"
+  reg:
+    morning-cron: "-"
+  mail:
+    reminder-cron: "-"
   biz:
     morning-cron: "-"
     purge-cron: "-"

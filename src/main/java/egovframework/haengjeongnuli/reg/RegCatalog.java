@@ -16,7 +16,7 @@ public final class RegCatalog {
 
     private static final Map<String, RegDef> ALL = new LinkedHashMap<>();
 
-    private static RegDef reg(String code, String group, String name, Scope scope, String guide) {
+    static RegDef reg(String code, String group, String name, Scope scope, String guide) {
         RegDef d = new RegDef(code, group, name, scope, guide);
         ALL.put(code, d);
         return d;
@@ -186,6 +186,7 @@ public final class RegCatalog {
         reg("ordinance", G8, "자치법규 입법예고", Scope.ALL, "조례·규칙 제정·개정 입법예고 기간과 의견을 관리합니다 (행정절차법: 자치법규 입법예고는 20일 이상).")
                 .f("name|자치법규|T|rt").f("from|예고 시작|D|l").f("to|예고 끝|D|ld").f("opinions|제출 의견 수|N|l").f("memo|반영 결과|L|")
                 .st("준비,예고 중,의회 제출,공포*");
+        MoreRegisters.load();
     }
 
     private RegCatalog() {}

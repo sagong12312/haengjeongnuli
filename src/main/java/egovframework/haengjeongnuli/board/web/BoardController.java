@@ -66,14 +66,21 @@ public class BoardController {
     public String list(@AuthenticationPrincipal LoginUser loginUser,
                        @RequestParam(defaultValue = "notice") String tab,
                        @RequestParam(required = false) String q,
+                       @RequestParam(required = false) String field, @RequestParam(required = false) String period,
+                       @RequestParam(required = false) String scope,
                        @RequestParam(defaultValue = "1") int page, Model model) {
         Tab current = TABS.stream().filter(t -> t.id().equals(tab)).findFirst().orElse(TABS.get(0));
-        BoardSearchVO search = BoardSearchVO.of(current.id(), q, page, loginUser);
+        boolean all = "all".equals(scope);
+        BoardSearchVO search = BoardSearchVO.of(current.id(), q, page, loginUser).filter(field, period, all);
         int total = boardService.count(search);
         int totalPages = Math.max(1, (total + search.getSize() - 1) / search.getSize());
         if (search.getPage() > totalPages) {
-            search = BoardSearchVO.of(current.id(), q, totalPages, loginUser);
+            search = BoardSearchVO.of(current.id(), q, totalPages, loginUser).filter(field, period, all);
         }
+        model.addAttribute("field", search.getField());
+        model.addAttribute("period", period == null ? "" : period);
+        model.addAttribute("scope", all ? "all" : "");
+        model.addAttribute("tabLabels", TABS.stream().collect(java.util.stream.Collectors.toMap(Tab::id, Tab::label)));
         model.addAttribute("tabs", TABS);
         model.addAttribute("current", current);
         model.addAttribute("q", search.getQ());

@@ -73,7 +73,7 @@ public class RegController {
                        @RequestParam(required = false) String status, @RequestParam(required = false) String view,
                        @RequestParam(required = false) String year, @RequestParam(defaultValue = "1") int page, Model model) {
         RegDef d = def(code);
-        RegService.Viewer v = new RegService.Viewer(fresh(me));
+        RegService.Viewer v = new RegService.Viewer(fresh(me)).mine("mine".equals(view));
         boolean open = "open".equals(view);
         boolean late = "late".equals(view);
         model.addAttribute("d", d);
@@ -84,7 +84,48 @@ public class RegController {
         model.addAttribute("years", java.util.stream.IntStream.rangeClosed(0, 4).map(i -> LocalDate.now().getYear() - i).boxed().toList());
         model.addAttribute("result", service.page(d, v, q, status, open, late, year(year), page));
         model.addAttribute("stats", service.stats(d, v, year(year)));
+        int y = year(year) == null ? LocalDate.now().getYear() : year(year);
+        model.addAttribute("monthYear", y);
+        model.addAttribute("monthly", service.monthly(d, new RegService.Viewer(fresh(me)), y));
         return "reg/list";
+    }
+
+    @GetMapping("/reg/calendar")
+    public String calendar(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String ym, Model model) {
+        java.time.YearMonth m;
+        try {
+            m = ym == null ? java.time.YearMonth.now() : java.time.YearMonth.parse(ym);
+        } catch (java.time.format.DateTimeParseException e) {
+            m = java.time.YearMonth.now();
+        }
+        model.addAttribute("ym", m);
+        model.addAttribute("prev", m.minusMonths(1));
+        model.addAttribute("next", m.plusMonths(1));
+        model.addAttribute("days", service.calendar(new RegService.Viewer(fresh(me)), m));
+        // 달력 칸: 첫 주 앞의 빈칸(월요일 시작) + 날짜
+        java.util.List<LocalDate> cells = new java.util.ArrayList<>();
+        int lead = m.atDay(1).getDayOfWeek().getValue() - 1;
+        for (int i = 0; i < lead; i++) {
+            cells.add(null);
+        }
+        for (int dd = 1; dd <= m.lengthOfMonth(); dd++) {
+            cells.add(m.atDay(dd));
+        }
+        model.addAttribute("cells", cells);
+        model.addAttribute("today", LocalDate.now());
+        return "reg/calendar";
+    }
+
+    @PostMapping("/reg/{code:[a-zA-Z]+}/bulk")
+    public String bulk(@AuthenticationPrincipal LoginUser me, @PathVariable String code, @RequestParam(required = false) java.util.List<Long> ids,
+                       @RequestParam(required = false) String status, RedirectAttributes ra) {
+        RegDef d = def(code);
+        RegService.Result r = service.bulkStatus(d, ids, status, fresh(me));
+        ra.addFlashAttribute("message", r.message());
+        if (r.ok()) {
+            audit.record(AuditAction.REG, d.getName(), "일괄 상태 " + status + " " + (ids == null ? 0 : ids.size()) + "건");
+        }
+        return "redirect:/reg/" + code;
     }
 
     @GetMapping("/reg/{code:[a-zA-Z]+}/new")

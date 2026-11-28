@@ -382,3 +382,24 @@
     i.addEventListener('blur', function () { check(true); });
   });
 })();
+
+// 단위 환산: 고른 종류의 단위만 보여 준다
+(function () {
+  var kind = document.querySelector('[data-unit-kind]');
+  if (!kind) return;
+  var lists = [document.querySelector('[data-unit-from]'), document.querySelector('[data-unit-to]')];
+  function apply() {
+    lists.forEach(function (sel, idx) {
+      if (!sel) return;
+      var first = null, count = 0;
+      Array.prototype.forEach.call(sel.options, function (o) {
+        var ok = o.getAttribute('data-kind') === kind.value;
+        o.hidden = !ok; o.disabled = !ok;
+        if (ok) { count++; if (!first || (idx === 1 && count === 2)) first = o; }
+      });
+      if (sel.selectedOptions.length && sel.selectedOptions[0].hidden && first) sel.value = first.value;
+    });
+  }
+  kind.addEventListener('change', apply);
+  apply();
+})();

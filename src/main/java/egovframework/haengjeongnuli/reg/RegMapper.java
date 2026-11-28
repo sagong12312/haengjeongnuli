@@ -25,7 +25,8 @@ public interface RegMapper {
             + "<if test='status != null'>AND STATUS = #{status} </if>"
             + "<if test='open'>AND CLOSED_YN = 'N' </if>"
             + "<if test='late'>AND CLOSED_YN = 'N' AND DUE_ON &lt; #{today, jdbcType=DATE} </if>"
-            + "<if test='year != null'>AND CREATED_AT &gt;= #{yearFrom} AND CREATED_AT &lt; #{yearTo} </if>";
+            + "<if test='year != null'>AND CREATED_AT &gt;= #{yearFrom} AND CREATED_AT &lt; #{yearTo} </if>"
+            + "<if test='v.mineOnly'>AND OWNER_ID = #{v.me} </if>";
 
     @Select("SELECT SEQ_REG.NEXTVAL FROM DUAL")
     long nextId();
@@ -86,6 +87,22 @@ public interface RegMapper {
     @Select("<script>SELECT * FROM (SELECT " + COLS + " FROM REG_ENTRY WHERE DELETED_YN = 'N' AND SEARCH_TEXT LIKE #{q} ESCAPE '\\' " + VISIBLE
             + "ORDER BY ENTRY_ID DESC) WHERE ROWNUM &lt;= 50</script>")
     List<Map<String, Object>> searchAll(@Param("v") RegService.Viewer v, @Param("q") String q);
+
+    /** 달력: 그 달에 기한이 있는 것 (끝난 것 포함) */
+    @Select("<script>SELECT * FROM (SELECT " + COLS + " FROM REG_ENTRY WHERE DELETED_YN = 'N' AND DUE_ON &gt;= #{from, jdbcType=DATE} "
+            + "AND DUE_ON &lt;= #{to, jdbcType=DATE} " + VISIBLE + "ORDER BY DUE_ON, ENTRY_ID) WHERE ROWNUM &lt;= 500</script>")
+    List<Map<String, Object>> dueBetween(@Param("v") RegService.Viewer v, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** 아침 알림: 기한이 지났거나 며칠 안에 오는, 끝나지 않은 것 (담당자별) */
+    @Select("SELECT ENTRY_ID AS \"id\", REG_CODE AS \"code\", OWNER_ID AS \"ownerId\", TITLE AS \"title\", DUE_ON AS \"due\" FROM REG_ENTRY "
+            + "WHERE DELETED_YN = 'N' AND CLOSED_YN = 'N' AND DUE_ON IS NOT NULL AND DUE_ON <= #{until, jdbcType=DATE} ORDER BY OWNER_ID, DUE_ON")
+    List<Map<String, Object>> dueForReminder(@Param("until") LocalDate until);
+
+    /** 월별 등록 건수 (그 해) */
+    @Select("<script>SELECT EXTRACT(MONTH FROM CREATED_AT) AS \"m\", COUNT(*) AS \"n\" FROM REG_ENTRY WHERE DELETED_YN = 'N' AND REG_CODE = #{code} "
+            + "AND CREATED_AT &gt;= #{from} AND CREATED_AT &lt; #{to} " + VISIBLE + "GROUP BY EXTRACT(MONTH FROM CREATED_AT)</script>")
+    List<Map<String, Object>> monthly(@Param("code") String code, @Param("v") RegService.Viewer v, @Param("from") java.time.LocalDateTime from,
+                                      @Param("to") java.time.LocalDateTime to);
 
     @Insert("INSERT INTO REG_HISTORY (HIST_ID, ENTRY_ID, ACTOR_ID, ACTOR_NAME, ACTION, NOTE, AT_TIME) "
             + "VALUES (#{id}, #{entryId}, #{actorId}, #{actorName}, #{action}, #{note, jdbcType=VARCHAR}, #{at})")

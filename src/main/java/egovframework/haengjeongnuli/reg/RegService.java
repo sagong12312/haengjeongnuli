@@ -39,6 +39,7 @@ public class RegService implements ApplicationRunner {
         private final String dept;
         private final String me;
         private final String name;
+        private boolean mineOnly;
 
         public Viewer(LoginUser u) {
             this.admin = u.isAdmin();
@@ -46,6 +47,14 @@ public class RegService implements ApplicationRunner {
             this.me = u.getLoginId();
             this.name = u.getUserName();
         }
+
+        /** 목록에서 내가 등록한 것만 */
+        public Viewer mine(boolean on) {
+            this.mineOnly = on;
+            return this;
+        }
+
+        public boolean isMineOnly() { return mineOnly; }
 
         public boolean isAdmin() { return admin; }
         public String getDept() { return dept; }
@@ -330,6 +339,79 @@ public class RegService implements ApplicationRunner {
             }
         }
         return names.isEmpty() ? "바뀐 칸 없음" : "바뀐 칸: " + String.join(", ", names);
+    }
+
+    /* ------------------------------------------------------------ 일괄 상태·달력·월별·아침 알림 */
+
+    /** 고른 항목들의 상태를 한 번에 바꾼다 (고칠 수 있는 것만, 최대 200건) */
+    @Transactional
+    public Result bulkStatus(RegDef d, java.util.List<Long> ids, String status, LoginUser me) {
+        if (ids == null || ids.isEmpty()) {
+            return Result.fail("바꿀 항목을 고르세요.");
+        }
+        if (!d.knownStatus(status)) {
+            return Result.fail("없는 상태입니다.");
+        }
+        int done = 0;
+        int skipped = 0;
+        for (Long id : ids.stream().distinct().limit(200).toList()) {
+            Map<String, Object> r = mapper.get(id);
+            Viewer v = new Viewer(me);
+            if (r == null || !d.getCode().equals(r.get("code")) || !canView(r, v) || !canEdit(d, r, v)) {
+                skipped++;
+                continue;
+            }
+            if (status.equals(r.get("status"))) {
+                continue;
+            }
+            mapper.setStatus(id, status, d.closed(status) ? "Y" : "N", LocalDateTime.now(), me.getUserName());
+            history(id, me, "상태", r.get("status") + " → " + status + " (일괄)");
+            done++;
+        }
+        return new Result(true, done + "건을 '" + status + "'(으)로 바꿨습니다." + (skipped > 0 ? " 고칠 수 없는 " + skipped + "건은 건너뛰었습니다." : ""), null);
+    }
+
+    /** 달력: 그 달의 날짜별 기한 항목 */
+    public Map<LocalDate, List<Map<String, Object>>> calendar(Viewer v, java.time.YearMonth ym) {
+        Map<LocalDate, List<Map<String, Object>>> out = new java.util.TreeMap<>();
+        for (Map<String, Object> r : mapper.dueBetween(v, ym.atDay(1), ym.atEndOfMonth())) {
+            RegDef d = RegCatalog.get(String.valueOf(r.get("code")));
+            if (d == null) {
+                continue;
+            }
+            Map<String, Object> m = view(d, r, v, true);
+            out.computeIfAbsent((LocalDate) m.get("due"), k -> new ArrayList<>()).add(m);
+        }
+        return out;
+    }
+
+    /** 그 해 월별 등록 건수 [1월..12월] */
+    public long[] monthly(RegDef d, Viewer v, int year) {
+        long[] out = new long[12];
+        for (Map<String, Object> r : mapper.monthly(d.getCode(), v, LocalDate.of(year, 1, 1).atStartOfDay(), LocalDate.of(year + 1, 1, 1).atStartOfDay())) {
+            int m = ((Number) r.get("m")).intValue();
+            if (m >= 1 && m <= 12) {
+                out[m - 1] = ((Number) r.get("n")).longValue();
+            }
+        }
+        return out;
+    }
+
+    /** 아침 알림: 담당자(등록한 사람)에게 기한 지난 것·3일 안에 오는 것을 한 번에 알린다 */
+    public int remind(java.util.function.BiConsumer<String, String> notifier) {
+        Map<String, List<Map<String, Object>>> byOwner = new LinkedHashMap<>();
+        for (Map<String, Object> r : mapper.dueForReminder(LocalDate.now().plusDays(3))) {
+            byOwner.computeIfAbsent(String.valueOf(r.get("ownerId")), k -> new ArrayList<>()).add(r);
+        }
+        byOwner.forEach((owner, rows) -> {
+            long late = rows.stream().filter(r -> toDate(r.get("due")).isBefore(LocalDate.now())).count();
+            Map<String, Object> first = rows.get(0);
+            RegDef d = RegCatalog.get(String.valueOf(first.get("code")));
+            String msg = "대장 기한 알림: " + (late > 0 ? "지난 것 " + late + "건, " : "") + "3일 안 " + (rows.size() - late) + "건 — 예: "
+                    + (d == null ? "" : d.getName() + " · ") + first.get("title");
+            notifier.accept(owner, msg.length() > 300 ? msg.substring(0, 300) : msg);
+        });
+        return byOwner.size();
     }
 
     /* ------------------------------------------------------------ 기한·검색·통계·CSV */

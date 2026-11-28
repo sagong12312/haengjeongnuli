@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('대장 기한 달력')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('work')}"></header>
+<main class="page">
+  <div><span class="crumb"><a th:href="@{/reg}">대장</a> › 기한 달력</span>
+    <h1 th:text="${ym.year} + '년 ' + ${ym.monthValue} + '월 대장 기한'">달력</h1></div>
+  <div class="form-actions">
+    <a class="btn btn-outline btn-sm" th:href="@{/reg/calendar(ym=${prev})}">‹ 지난달</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/reg/calendar}">이번 달</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/reg/calendar(ym=${next})}">다음 달 ›</a>
+  </div>
+  <section class="panel">
+    <div class="reg-cal" role="list">
+      <div class="reg-cal-head" aria-hidden="true" th:each="w : ${ {'월','화','수','목','금','토','일'} }" th:text="${w}">월</div>
+      <div th:each="c : ${cells}" role="listitem" th:class="'reg-cal-day' + (${c == null} ? ' empty' : '') + (${c == today} ? ' today' : '')">
+        <th:block th:if="${c != null}">
+          <b th:text="${c.dayOfMonth}">1</b>
+          <a th:each="e : ${days.get(c)} ?: ${ {} }" th:href="@{/reg/{k}/{id}(k=${e['code']},id=${e['id']})}"
+             th:class="'reg-cal-item' + (${e['closed']} ? ' done' : (${e['late']} ? ' late' : ''))"
+             th:text="${e['regName']} + ' · ' + ${e['title']}">항목</a>
+        </th:block>
+      </div>
+    </div>
+    <p class="hint" style="margin:8px 0 0;">빨간색은 기한이 지난 것, 회색은 끝난 것입니다. 평일 아침마다 담당자에게 기한 알림이 갑니다.</p>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

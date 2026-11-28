@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('업무 계산 도구 2')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('work')}"></header>
+<main class="page">
+  <div><span class="crumb"><a th:href="@{/tools}">업무 계산 도구</a> › 더 보기</span><h1>업무 계산 도구 2</h1></div>
+  <p class="hint">결과는 참고용입니다. 계약·회계 기준이 따로 있으면 그 기준을 따르세요. 금액은 1,200,000 · 120만 · 1억 2천만처럼 적어도 됩니다. 입력은 저장하지 않습니다.</p>
+  <div th:if="${toolError}" class="alert alert-error" role="alert" th:text="${toolError}">오류</div>
+  <div th:if="${result}" class="alert alert-success" role="status"><b th:text="${result}">결과</b></div>
+  <section th:if="${ddays}" class="panel flush">
+    <div class="panel-head"><h2 th:text="'D-day ' + ${#lists.size(ddays)} + '개'">D-day</h2></div>
+    <div class="table-wrap"><table class="list stack"><thead><tr><th scope="col">날짜</th><th scope="col" style="text-align:left">이름</th><th scope="col">D-day</th></tr></thead>
+      <tbody><tr th:each="x : ${ddays}"><td data-label="날짜" th:text="${x['date']}">날짜</td><td class="left" data-label="이름" th:text="${x['name']}">이름</td>
+        <td data-label="D-day"><span th:class="'badge ' + (${x['past']} ? 'badge-gray' : 'badge-blue')" th:text="${x['dday']}">D-1</span></td></tr></tbody></table></div>
+  </section>
+
+  <div class="card-grid">
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="delay">
+      <h2>지체상금</h2>
+      <div class="field"><label for="dla">계약금액(원)</label><input id="dla" name="a" class="input" data-money required th:value="${tool == 'delay'} ? ${pa} : ''"></div>
+      <div class="field"><label for="dlb">지체상금률 (1일, 천분의)</label><input id="dlb" name="b" class="input" inputmode="decimal" placeholder="예: 0.5 (공사) · 0.75 (물품)" required th:value="${tool == 'delay'} ? ${pb} : ''"></div>
+      <div class="field"><label for="dlc">지체일수</label><input id="dlc" name="c" class="input" inputmode="numeric" required th:value="${tool == 'delay'} ? ${pc} : ''"></div>
+      <p class="hint" style="margin:0;">요율과 한도는 계약 조건·계약 예규를 확인하세요.</p>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="interest">
+      <h2>이자 (단리)</h2>
+      <div class="field"><label for="ina">원금(원)</label><input id="ina" name="a" class="input" data-money required th:value="${tool == 'interest'} ? ${pa} : ''"></div>
+      <div class="field"><label for="inb">연이율(%)</label><input id="inb" name="b" class="input" inputmode="decimal" required th:value="${tool == 'interest'} ? ${pb} : ''"></div>
+      <div class="field"><label for="inc">일수</label><input id="inc" name="c" class="input" inputmode="numeric" required th:value="${tool == 'interest'} ? ${pc} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="change">
+      <h2>증감률</h2>
+      <div class="field"><label for="cha">이전 값</label><input id="cha" name="a" class="input" inputmode="numeric" required th:value="${tool == 'change'} ? ${pa} : ''"></div>
+      <div class="field"><label for="chb">이후 값</label><input id="chb" name="b" class="input" inputmode="numeric" required th:value="${tool == 'change'} ? ${pb} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="ratio">
+      <h2>비율(%)</h2>
+      <div class="field"><label for="raa">부분</label><input id="raa" name="a" class="input" inputmode="decimal" required th:value="${tool == 'ratio'} ? ${pa} : ''"></div>
+      <div class="field"><label for="rab">전체</label><input id="rab" name="b" class="input" inputmode="decimal" required th:value="${tool == 'ratio'} ? ${pb} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="round">
+      <h2>단위 절사·반올림</h2>
+      <div class="field"><label for="rda">금액(원)</label><input id="rda" name="a" class="input" data-money required th:value="${tool == 'round'} ? ${pa} : ''"></div>
+      <div class="field"><label for="rdb">단위</label><select id="rdb" name="b" class="select">
+        <option value="10">10원</option><option value="100">100원</option><option value="1000" selected>1,000원 (예산)</option><option value="10000">10,000원</option></select></div>
+      <div class="field"><label for="rdh">방식</label><select id="rdh" name="how" class="select"><option value="down">버림</option><option value="half">반올림</option><option value="up">올림</option></select></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="discount">
+      <h2>할인율</h2>
+      <div class="field"><label for="dsa">정가(원)</label><input id="dsa" name="a" class="input" data-money required th:value="${tool == 'discount'} ? ${pa} : ''"></div>
+      <div class="field"><label for="dsb">판매가(원)</label><input id="dsb" name="b" class="input" data-money required th:value="${tool == 'discount'} ? ${pb} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="depreciation">
+      <h2>감가상각 (정액법)</h2>
+      <div class="field"><label for="dpa">취득가액(원)</label><input id="dpa" name="a" class="input" data-money required th:value="${tool == 'depreciation'} ? ${pa} : ''"></div>
+      <div class="field"><label for="dpb">잔존가치(원, 없으면 비움)</label><input id="dpb" name="b" class="input" data-money th:value="${tool == 'depreciation'} ? ${pb} : ''"></div>
+      <div class="field"><label for="dpc">내용연수(년)</label><input id="dpc" name="c" class="input" inputmode="numeric" required th:value="${tool == 'depreciation'} ? ${pc} : ''"></div>
+      <div class="field"><label for="dpd">경과 연수</label><input id="dpd" name="d" class="input" inputmode="numeric" required th:value="${tool == 'depreciation'} ? ${pd} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="life">
+      <h2>내용연수 남은 기간</h2>
+      <div class="field"><label for="lfd">취득일</label><input id="lfd" name="d1" type="date" class="input" required th:value="${tool == 'life'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="lfa">내용연수(년)</label><input id="lfa" name="a" class="input" inputmode="numeric" required th:value="${tool == 'life'} ? ${pa} : ''"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="week">
+      <h2>요일·주차</h2>
+      <div class="field"><label for="wkd">날짜</label><input id="wkd" name="d1" type="date" class="input" required th:value="${tool == 'week'} ? ${pd1} : ${today}"></div>
+      <button type="submit" class="btn btn-primary">알아보기</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="months">
+      <h2>개월 수</h2>
+      <div class="field"><label for="mo1">앞 날짜</label><input id="mo1" name="d1" type="date" class="input" required th:value="${tool == 'months'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="mo2">뒤 날짜</label><input id="mo2" name="d2" type="date" class="input" required th:value="${tool == 'months'} ? ${pd2} : ${today}"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="unit">
+      <h2>단위 환산</h2>
+      <div class="field"><label for="una">값</label><input id="una" name="a" class="input" inputmode="decimal" required th:value="${tool == 'unit'} ? ${pa} : ''"></div>
+      <div class="field"><label for="unk">종류</label><select id="unk" name="kind" class="select" data-unit-kind>
+        <option th:each="k : ${units}" th:value="${k.key}" th:text="${k.key}" th:selected="${k.key == pkind}">길이</option></select></div>
+      <div class="field"><label for="unf">바꿀 단위</label><select id="unf" name="from" class="select" data-unit-from>
+        <th:block th:each="k : ${units}"><option th:each="u : ${k.value}" th:value="${u.key}" th:text="${k.key} + ' · ' + ${u.key}" th:attr="data-kind=${k.key}">m</option></th:block></select></div>
+      <div class="field"><label for="unt">바꿀 결과 단위</label><select id="unt" name="to" class="select" data-unit-to>
+        <th:block th:each="k : ${units}"><option th:each="u : ${k.value}" th:value="${u.key}" th:text="${k.key} + ' · ' + ${u.key}" th:attr="data-kind=${k.key}">m</option></th:block></select></div>
+      <button type="submit" class="btn btn-primary">바꾸기</button></form>
+  </div>
+
+  <div class="card-grid" style="margin-top:14px;">
+    <form class="panel" th:action="@{/tools/more}" method="post" style="gap:8px;"><input type="hidden" name="tool" value="stats">
+      <h2>합계·평균</h2>
+      <div class="field"><label for="sta">숫자 목록 (엑셀 열을 그대로 붙여 넣기)</label><textarea id="sta" name="text" class="textarea" rows="5" th:text="${tool == 'stats'} ? ${text} : ''"></textarea></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="post" style="gap:8px;"><input type="hidden" name="tool" value="hours">
+      <h2>근무시간 합계</h2>
+      <div class="field"><label for="hra">줄마다 "09:00-18:00"</label><textarea id="hra" name="text" class="textarea" rows="5" placeholder="09:00-18:00&#10;09:30-21:00" th:text="${tool == 'hours'} ? ${text} : ''"></textarea></div>
+      <div class="field"><label for="hrb">줄마다 뺄 휴게(분)</label><input id="hrb" name="brk" class="input" inputmode="numeric" th:value="${brk} ?: 60"></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="post" style="gap:8px;"><input type="hidden" name="tool" value="sms">
+      <h2>문자 메시지 길이</h2>
+      <div class="field"><label for="sma">보낼 글</label><textarea id="sma" name="text" class="textarea" rows="5" th:text="${tool == 'sms'} ? ${text} : ''"></textarea></div>
+      <button type="submit" class="btn btn-primary">세기</button></form>
+
+    <form class="panel" th:action="@{/tools/more}" method="post" style="gap:8px;"><input type="hidden" name="tool" value="dday">
+      <h2>D-day 여러 개</h2>
+      <div class="field"><label for="dda">줄마다 "2026-12-31 행사 이름"</label><textarea id="dda" name="text" class="textarea" rows="5" th:text="${tool == 'dday'} ? ${text} : ''"></textarea></div>
+      <button type="submit" class="btn btn-primary">계산</button></form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

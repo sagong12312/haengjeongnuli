@@ -27,11 +27,18 @@
     </sql>
 
     <sql id="searchWhere">
-        WHERE P.BOARD_TYPE = #{boardType}
-          AND P.DELETED_YN = 'N'
+        WHERE P.DELETED_YN = 'N'
+        <if test="boardType != null">AND P.BOARD_TYPE = #{boardType}</if>
         <include refid="visible"/>
+        <if test="since != null">AND P.CREATED_AT &gt;= #{since}</if>
         <if test="q != null">
-            AND (P.TITLE LIKE '%' || #{q} || '%' OR P.WRITER LIKE '%' || #{q} || '%')
+            <choose>
+                <when test="field == 'title'">AND P.TITLE LIKE #{likeQ} ESCAPE '\'</when>
+                <when test="field == 'content'">AND P.CONTENT LIKE #{likeQ} ESCAPE '\'</when>
+                <when test="field == 'writer'">AND (P.WRITER LIKE #{likeQ} ESCAPE '\' OR P.WRITER_DEPT LIKE #{likeQ} ESCAPE '\')</when>
+                <when test="field == 'file'">AND EXISTS (SELECT 1 FROM ATTACH_FILE F WHERE F.POST_ID = P.POST_ID AND F.ORIGINAL_NAME LIKE #{likeQ} ESCAPE '\')</when>
+                <otherwise>AND (P.TITLE LIKE #{likeQ} ESCAPE '\' OR P.CONTENT LIKE #{likeQ} ESCAPE '\' OR P.WRITER LIKE #{likeQ} ESCAPE '\')</otherwise>
+            </choose>
         </if>
     </sql>
 

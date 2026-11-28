@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('우편·택배 부과')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('work')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/mail}">우편·택배</a> › 부과·정산</span>
+    <h1 th:text="${ym.year} + '년 ' + ${ym.monthValue} + '월 부서별 부과'">부과</h1></div>
+  <p class="hint" th:text="'착불 요금·대납 우편료·보관료 등은 받는 사람의 부서에 부과됩니다. 정산·면제는 ' + ${managerDept} + ' 직원과 관리자가 합니다.'">안내</p>
+  <div class="form-actions">
+    <a class="btn btn-outline btn-sm" th:href="@{/mail/charges(ym=${prev})}">‹ 지난달</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/mail/charges}">이번 달</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/mail/charges(ym=${next})}">다음 달 ›</a>
+  </div>
+
+  <section class="panel" style="gap:6px;">
+    <h2 th:text="'부과 ' + ${#numbers.formatInteger(data['billed'], 1, 'COMMA')} + '원 · 정산 완료 ' + ${#numbers.formatInteger(data['settled'], 1, 'COMMA')} + '원'">합계</h2>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>부서별</h2></div>
+    <p th:if="${#lists.isEmpty(data['byDept'])}" class="hint" style="padding:0 24px 20px;">이 달 부과가 없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(data['byDept'])}"><table class="list stack">
+      <thead><tr><th scope="col" style="text-align:left">부서</th><th scope="col">건수</th><th scope="col">부과(미정산)</th><th scope="col">정산 완료</th><th scope="col">면제</th><th scope="col">정산</th></tr></thead>
+      <tbody><tr th:each="r : ${data['byDept']}">
+        <td class="left" data-label="부서"><a th:href="@{/mail/charges(ym=${ym},dept=${r['dept']})}" th:text="${r['dept']}">부서</a></td>
+        <td data-label="건수" th:text="${r['n']}">0</td>
+        <td data-label="부과(미정산)" th:text="${#numbers.formatInteger(r['billed'], 1, 'COMMA')} + '원'">0</td>
+        <td data-label="정산 완료" th:text="${#numbers.formatInteger(r['settled'], 1, 'COMMA')} + '원'">0</td>
+        <td data-label="면제" th:text="${#numbers.formatInteger(r['waived'], 1, 'COMMA')} + '원'">0</td>
+        <td data-label="정산"><form th:if="${canSettle and r['billed'] > 0}" th:action="@{/mail/charges/settle}" method="post" style="margin:0;"
+              th:attr="data-confirm=${r['dept']} + ' 부과를 정산 완료로 기록할까요?'">
+            <input type="hidden" name="ym" th:value="${ym}"><input type="hidden" name="dept" th:value="${r['dept']}">
+            <button type="submit" class="btn btn-primary btn-sm">정산 완료</button></form>
+          <span th:unless="${canSettle and r['billed'] > 0}">—</span></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2 th:text="(${dept} != '' ? ${dept} + ' ' : '') + '부과 내역 ' + ${#lists.size(data['items'])} + '건'">내역</h2>
+      <a th:if="${dept != ''}" class="more" th:href="@{/mail/charges(ym=${ym})}">모든 부서</a></div>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(data['items'])}"><table class="list stack">
+      <thead><tr><th scope="col">받은 날</th><th scope="col" style="text-align:left">우편물</th><th scope="col">부서·받는 사람</th><th scope="col">부과</th><th scope="col">상태</th></tr></thead>
+      <tbody><tr th:each="m : ${data['items']}">
+        <td data-label="받은 날" th:text="${#temporals.format(m['receivedAt'], 'MM-dd')}">날</td>
+        <td class="left" data-label="우편물" th:text="${m['kind']} + ' · ' + (${m['sender']} ?: '') + ' ' + (${m['trackingNo']} ?: '')">우편물</td>
+        <td data-label="부서·받는 사람" th:text="(${m['recipientDept']} ?: '') + ' ' + ${m['recipientName']}">사람</td>
+        <td data-label="부과" th:text="${m['chargeKind']} + ' ' + ${#numbers.formatInteger(m['chargeAmount'], 1, 'COMMA')} + '원'">부과</td>
+        <td data-label="상태"><span th:class="'badge ' + (${m['chargeStatus'] == 'BILLED'} ? 'badge-orange' : (${m['chargeStatus'] == 'SETTLED'} ? 'badge-green' : 'badge-gray'))"
+              th:text="${m['chargeStatusLabel']}">부과</span>
+          <small th:if="${m['chargeNote']}" class="muted" style="display:block" th:text="${m['chargeNote']}">사유</small>
+          <form th:if="${canSettle and m['chargeStatus'] == 'BILLED'}" th:action="@{/mail/{id}/waive(id=${m['id']})}" method="post"
+                style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 0; justify-content:center;">
+            <input type="hidden" name="ym" th:value="${ym}">
+            <label class="sr-only" th:for="'wv' + ${m['id']}">면제 사유</label>
+            <input th:id="'wv' + ${m['id']}" name="reason" class="input" required minlength="2" maxlength="200" placeholder="면제 사유" style="height:36px; font-size:14px; width:120px;">
+            <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">면제</button></form></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+
+  <form class="panel" th:action="@{/mail/charges.csv}" method="get" style="flex-direction:row; flex-wrap:wrap; gap:8px; align-items:flex-end;">
+    <input type="hidden" name="ym" th:value="${ym}"><input type="hidden" name="dept" th:value="${dept}">
+    <div class="field" style="flex:1; min-width:200px;"><label for="cr">엑셀(CSV) 내려받는 사유 (이름이 들어 있어 기록합니다)</label>
+      <input id="cr" name="reason" class="input" required minlength="2" maxlength="200" placeholder="예: 월말 부서별 비용 정산"></div>
+    <button type="submit" class="btn btn-outline">이 달 부과 내역 내려받기</button>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -19,12 +19,18 @@
     </div>
   </section>
 
+  <section class="panel" style="gap:8px;">
+    <h2 th:text="${monthYear} + '년 월별 등록'">월별</h2>
+    <div class="table-wrap"><table class="list"><thead><tr><th scope="col" th:each="i : ${#numbers.sequence(1, 12)}" th:text="${i} + '월'">월</th></tr></thead>
+      <tbody><tr><td th:each="n : ${monthly}" th:text="${n}">0</td></tr></tbody></table></div>
+  </section>
+
   <form class="panel" th:action="@{/reg/{c}(c=${d.code})}" method="get" role="search" style="flex-direction:row; flex-wrap:wrap; gap:8px; align-items:flex-end;">
     <div class="field" style="flex:2; min-width:180px;"><label for="lq">찾을 말</label><input id="lq" name="q" type="search" class="input" maxlength="50" th:value="${q}"></div>
     <div class="field" style="flex:1; min-width:130px;"><label for="ls">상태</label><select id="ls" name="status" class="select">
       <option value="">모두</option><option th:each="s : ${d.statuses}" th:value="${s.label}" th:text="${s.label}" th:selected="${s.label == status}">상태</option></select></div>
     <div class="field" style="flex:1; min-width:130px;"><label for="lv">보기</label><select id="lv" name="view" class="select">
-      <option value="">모두</option><option value="open" th:selected="${view == 'open'}">끝나지 않은 것</option>
+      <option value="">모두</option><option value="mine" th:selected="${view == 'mine'}">내가 등록한 것</option><option value="open" th:selected="${view == 'open'}">끝나지 않은 것</option>
       <option value="late" th:selected="${view == 'late'}">기한 지난 것</option></select></div>
     <div class="field" style="flex:1; min-width:110px;"><label for="ly">등록 연도</label><select id="ly" name="year" class="select">
       <option value="">모두</option><option th:each="y : ${years}" th:value="${y}" th:text="${y}" th:selected="${#strings.toString(y) == year}">연도</option></select></div>
@@ -34,11 +40,19 @@
   <section class="panel flush">
     <div class="panel-head"><h2 th:text="'목록 ' + ${result['total']} + '건'">목록</h2></div>
     <p th:if="${#lists.isEmpty(result['items'])}" class="hint" style="padding:0 24px 20px;">없습니다.</p>
+    <form id="bulkForm" th:action="@{/reg/{c}/bulk(c=${d.code})}" method="post" th:unless="${#lists.isEmpty(result['items'])}"
+          style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 24px 12px;">
+      <label for="bs" class="hint" style="margin:0;">고른 항목을</label>
+      <select id="bs" name="status" class="select" style="max-width:200px;"><option th:each="s : ${d.statuses}" th:value="${s.label}" th:text="${s.label}">상태</option></select>
+      <button type="submit" class="btn btn-outline btn-sm" data-require-checked="input[name=ids]:checked" data-require-msg="바꿀 항목을 고르세요.">상태 한꺼번에 바꾸기</button>
+    </form>
     <div class="table-wrap" th:unless="${#lists.isEmpty(result['items'])}"><table class="list stack">
-      <thead><tr><th scope="col">번호</th>
+      <thead><tr><th scope="col"><span class="sr-only">고르기</span></th><th scope="col">번호</th>
         <th scope="col" th:each="f : ${d.listFields}" th:text="${f.label}" th:style="${f.key == d.titleField().key} ? 'text-align:left' : ''">칸</th>
         <th scope="col">상태</th><th scope="col">기한</th></tr></thead>
       <tbody><tr th:each="e : ${result['items']}">
+        <td data-label="고르기"><th:block th:if="${e['canEdit']}"><input type="checkbox" name="ids" form="bulkForm" th:value="${e['id']}" th:id="'ck' + ${e['id']}">
+          <label class="sr-only" th:for="'ck' + ${e['id']}" th:text="${e['id']} + '번 고르기'">고르기</label></th:block></td>
         <td data-label="번호"><a th:href="@{/reg/{c}/{id}(c=${d.code},id=${e['id']})}" th:text="${e['id']}">1</a></td>
         <td th:each="f : ${d.listFields}" th:attr="data-label=${f.label}" th:class="${f.key == d.titleField().key} ? 'left' : ''">
           <a th:if="${f.key == d.titleField().key}" th:href="@{/reg/{c}/{id}(c=${d.code},id=${e['id']})}" th:text="${e['shown'][f.key]}">값</a>

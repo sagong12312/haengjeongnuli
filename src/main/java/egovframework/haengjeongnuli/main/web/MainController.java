@@ -22,6 +22,9 @@ import jakarta.servlet.http.HttpServletRequest;
 @Controller
 public class MainController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.reg.RegService regService;
+
     private final CivilService civilService;
     private final BoardService boardService;
     private final ApprovalService approvalService;
@@ -49,6 +52,10 @@ public class MainController {
         model.addAttribute("notices", boardService.list(
                 egovframework.haengjeongnuli.board.service.BoardSearchVO.of("notice", null, 1, loginUser).size(3)));
         model.addAttribute("securityPending", securityApps.pending(loginUser.getLoginId()));
+        // 대장: 내가 볼 수 있는 것 중 기한이 지났거나 7일 안에 오는 것
+        java.util.List<java.util.Map<String, Object>> due = regService.dueSoon(new egovframework.haengjeongnuli.reg.RegService.Viewer(loginUser), 7);
+        model.addAttribute("regDue", due.size());
+        model.addAttribute("regLate", due.stream().filter(x -> Boolean.TRUE.equals(x.get("late"))).count());
         return "main/index";
     }
 

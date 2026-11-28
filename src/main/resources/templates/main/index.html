@@ -6,6 +6,11 @@
 
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
+  <div th:if="${regDue > 0}" class="alert" role="status" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"
+       th:classappend="${regLate > 0} ? 'alert-error' : 'alert-success'">
+    <b th:text="'대장 기한: ' + (${regLate > 0} ? '지난 것 ' + ${regLate} + '건, ' : '') + '7일 안 ' + (${regDue - regLate}) + '건'">대장 기한</b>
+    <a class="btn btn-outline btn-sm" th:href="@{/reg}">대장 보기</a><a class="btn btn-outline btn-sm" th:href="@{/reg/calendar}">기한 달력</a>
+  </div>
   <div th:if="${securityPending > 0}" class="alert" role="alert" style="background:#FFF4E5; border:2px solid #E8A33D; color:#5C3B00; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
     <b th:text="'설치를 확인하지 않은 강제 보안 프로그램이 ' + ${securityPending} + '개 있습니다.'">강제 보안 프로그램</b>
     <a th:href="@{/security-apps}" class="btn btn-outline btn-sm">설치 안내 보기</a>
@@ -30,6 +35,11 @@
     </form>
   </section>
 
+  <section class="panel" hidden style="gap:8px; margin-bottom:14px;">
+    <h2 style="margin:0;">최근 본 화면</h2>
+    <div data-recent-pages style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+  </section>
+
   <div class="row">
     <!-- 업무 메뉴 -->
     <section class="col-main" id="work" aria-labelledby="menu-title" style="gap:14px;">
@@ -45,13 +55,14 @@
         <a class="menu-card" th:href="@{/finance(area='fin')}"><b>재정·회계</b><span>예산 편성·집행, 추경·이월, 지출결의</span></a>
         <a class="menu-card" th:href="@{/finance/purchases}"><b>구매·계약</b><span>견적 비교, 계약대장, 검수, 물품대장</span></a>
         <a class="menu-card" th:href="@{/hr}"><b>인사</b><span>인사정보, 근태, 휴가·출장·시간외근무 신청</span></a>
-        <a class="menu-card" th:href="@{/civil-defense}"><b>민방위</b><span>대원 명부, 교육 통지·참석 (담당 부서)</span></a>
+        <a th:if="${@cdService.canAccess(loginUser)}" class="menu-card" th:href="@{/civil-defense}"><b>민방위</b><span>대원 명부, 교육 통지·참석 (담당 부서)</span></a>
         <a class="menu-card" th:href="@{/foreign}"><b>외국인주민</b><span>국적별 현황, 통역·상담 지원 기록</span></a>
         <a class="menu-card" th:href="@{/property}"><b>공유재산</b><span>토지·건물 대장, 사용허가·대부, 만료 안내</span></a>
         <a class="menu-card" th:href="@{/vehicles}"><b>관용차량</b><span>운행일지, 주유·정비, 정기검사·보험 만료</span></a>
         <a class="menu-card" th:href="@{/forms}"><b>한글 서식함</b><span>기관 서식 내려받기, 민원·영업소·건축·직원 정보로 채워 만들기</span></a>
         <a class="menu-card" th:href="@{/security-apps}"><b>보안 프로그램</b><span>업무용 PC에 설치할 보안 프로그램 안내·설치 확인</span></a>
-        <a class="menu-card" th:href="@{/reg}"><b>대장</b><span>청렴 신고, 개인정보·보안, 민원 현장, 주민·복지, 안전, 재정·계약, 법무 등 관리 대장 50여 종</span></a>
+        <a class="menu-card" th:href="@{/reg}"><b>대장</b><span>청렴 신고, 개인정보·보안, 민원 현장, 주민·복지, 안전, 재정·계약, 법무 등 관리 대장 120여 종, 기한 달력</span></a>
+        <a class="menu-card" th:href="@{/mail}"><b>우편·택배</b><span>받은 우편·택배 등록과 알림, 수령 확인, 착불 요금 부서 부과·정산</span></a>
         <a class="menu-card" th:href="@{/tools}"><b>업무 계산 도구</b><span>법정 기한, 기간·근무일, 만 나이, 금액 한글, 부가세, 공문 날짜, 개인정보 가리기</span></a>
         <a class="menu-card" th:href="@{/biz}"><b>업무 지원</b><span>업무 일지, 부서 일정, 협조 요청, 회의록, 전화·방문객, 습득물, 정보공개청구, 비품, 매뉴얼</span></a>
         <a class="menu-card" th:href="@{/desk}"><b>내 업무</b><span>오늘 요약, 할 일, 내 일정, 쪽지, 직원 찾기, 물품 대여, 설문</span></a>

@@ -10,6 +10,7 @@
   <form class="panel" th:action="@{/reg/search}" method="get" role="search" style="flex-direction:row; flex-wrap:wrap; gap:8px; align-items:flex-end;">
     <div class="field" style="flex:1; min-width:200px;"><label for="rq">모든 대장에서 찾기</label><input id="rq" name="q" type="search" class="input" maxlength="50" placeholder="예: 가로등, 홍길동, 감사"></div>
     <button type="submit" class="btn btn-primary">찾기</button>
+    <a class="btn btn-outline" th:href="@{/reg/calendar}">기한 달력</a>
   </form>
   <section class="panel flush" th:unless="${#lists.isEmpty(due)}">
     <div class="panel-head"><h2>기한이 다가온 것 (7일 안·지난 것)</h2></div>

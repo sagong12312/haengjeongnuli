@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('우편·택배')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('work')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/biz}">업무 지원</a> › 우편·택배</span><h1>우편·택배 수령</h1></div>
+  <p class="hint" th:text="'청사로 온 우편물·택배를 받는 직원 앞으로 등록하면 그 직원에게 알림이 갑니다. 착불 요금 등은 받는 사람의 부서에 부과되고, ' + ${managerDept} + '에서 달마다 정산합니다.'">안내</p>
+  <div class="form-actions">
+    <a class="btn btn-outline" th:href="@{/mail(view='mine')}">내 우편물</a>
+    <a class="btn btn-outline" th:href="@{/mail/charges}">부서별 부과·정산</a>
+  </div>
+
+  <form class="panel" th:action="@{/mail}" method="post" style="gap:10px;">
+    <h2>받은 우편·택배 등록</h2>
+    <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));">
+      <div class="field"><label for="mk">종류 <span class="req">*</span></label><select id="mk" name="kind" class="select" required>
+        <option th:each="k : ${kinds}" th:value="${k}" th:text="${k}">택배</option></select></div>
+      <div class="field"><label for="mc">배송 업체</label><select id="mc" name="carrier" class="select"><option value="">—</option>
+        <option th:each="c : ${carriers}" th:value="${c}" th:text="${c}">우체국</option></select></div>
+      <div class="field"><label for="mt">등기·송장 번호</label><input id="mt" name="trackingNo" class="input" maxlength="40" placeholder="예: 1234-5678-9012"></div>
+      <div class="field"><label for="ms">보낸 곳</label><input id="ms" name="sender" class="input" maxlength="200" placeholder="예: ○○도청 총무과"></div>
+      <div class="field"><label for="mr">받는 직원</label><select id="mr" name="recipientId" class="select"><option value="">(직원이 아니면 아래에 이름)</option>
+        <option th:each="s : ${staff}" th:value="${s.loginId}" th:text="(${s.dept()} ?: '') + ' ' + ${s.userName}">직원</option></select></div>
+      <div class="field"><label for="mn">받는 사람 (직원이 아닐 때)</label><input id="mn" name="recipientName" class="input" maxlength="100" placeholder="예: 민원실, ○○위원회"></div>
+      <div class="field"><label for="mp">보관 장소</label><input id="mp" name="storePlace" class="input" maxlength="100" placeholder="예: 1층 우편함, 총무과 캐비닛"></div>
+      <div class="field"><label for="mck">부과 종류</label><select id="mck" name="chargeKind" class="select">
+        <option th:each="c : ${chargeKinds}" th:value="${c}" th:text="${c}">없음</option></select></div>
+      <div class="field"><label for="mca">부과 금액(원)</label><input id="mca" name="chargeAmount" class="input" inputmode="numeric" data-money placeholder="예: 4,000 (착불이면)"></div>
+    </div>
+    <div class="field"><label for="mm">메모</label><input id="mm" name="memo" class="input" maxlength="300" placeholder="예: 깨지기 쉬움, 냉장 보관"></div>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">등록</button></div>
+  </form>
+
+  <form class="search-bar" th:action="@{/mail}" method="get" role="search">
+    <input type="hidden" name="view" th:value="${view}">
+    <label for="mq" style="font-weight:700;">찾기</label>
+    <input id="mq" name="q" type="search" class="input" maxlength="50" th:value="${q}" placeholder="보낸 곳·받는 사람·부서·송장 번호" style="flex:1; min-width:0;">
+    <label for="mst" class="sr-only">상태</label>
+    <select id="mst" name="status" class="select" style="max-width:160px;"><option value="ALL" th:selected="${status == 'ALL'}">모두</option>
+      <option th:each="s : ${statuses}" th:value="${s.key}" th:text="${s.value}" th:selected="${s.key == status}">보관 중</option></select>
+    <button type="submit" class="btn btn-outline">보기</button>
+  </form>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2 th:text="(${view == 'mine'} ? '내 우편물 ' : '우편·택배 ') + ${#lists.size(items)} + '건'">목록</h2></div>
+    <p th:if="${#lists.isEmpty(items)}" class="hint" style="padding:0 24px 20px;">없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(items)}"><table class="list stack">
+      <thead><tr><th scope="col">받은 때</th><th scope="col">종류</th><th scope="col" style="text-align:left">보낸 곳 → 받는 사람</th><th scope="col">보관</th>
+        <th scope="col">부과</th><th scope="col">상태</th></tr></thead>
+      <tbody><tr th:each="m : ${items}">
+        <td data-label="받은 때" th:text="${#temporals.format(m['receivedAt'], 'MM-dd HH:mm')}">때</td>
+        <td data-label="종류"><span th:text="${m['kind']}">택배</span><small class="muted" style="display:block" th:text="(${m['carrier']} ?: '') + ' ' + (${m['trackingNo']} ?: '')">업체</small></td>
+        <td class="left" data-label="보낸 곳 → 받는 사람"><span th:text="(${m['sender']} ?: '(보낸 곳 없음)') + ' → ' + ${m['recipientName']}">사람</span>
+          <small class="muted" style="display:block" th:text="${m['recipientDept']} ?: ''">부서</small>
+          <small th:if="${m['memo']}" style="display:block" th:text="${m['memo']}">메모</small></td>
+        <td data-label="보관" th:text="${m['storePlace']} ?: '—'">보관</td>
+        <td data-label="부과"><span th:if="${m['chargeAmount']}" th:text="${m['chargeKind']} + ' ' + ${#numbers.formatInteger(m['chargeAmount'], 1, 'COMMA')} + '원 · ' + ${m['chargeStatusLabel']}">부과</span>
+          <span th:unless="${m['chargeAmount']}">—</span></td>
+        <td data-label="상태">
+          <span th:class="'badge ' + (${m['status'] == 'WAIT'} ? (${m['old']} ? 'badge-red' : 'badge-orange') : 'badge-green')"
+                th:text="${m['statusLabel']} + (${m['old']} ? ' (3일 넘음)' : '')">상태</span>
+          <small th:if="${m['pickedBy']}" class="muted" style="display:block" th:text="${m['pickedBy']} + ' ' + ${#temporals.format(m['pickedAt'], 'MM-dd HH:mm')}">찾아감</small>
+          <th:block th:if="${m['status'] == 'WAIT'}">
+            <form th:if="${m['recipientId'] == loginUser.loginId}" th:action="@{/mail/{id}/pick(id=${m['id']})}" method="post" style="margin:6px 0 0;">
+              <input type="hidden" name="back" th:value="${view}"><button type="submit" class="btn btn-primary btn-sm">찾아감</button></form>
+            <form th:if="${canSettle or m['createdBy'] == loginUser.loginId}" th:action="@{/mail/{id}/pick(id=${m['id']})}" method="post"
+                  style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 0; justify-content:center;">
+              <input type="hidden" name="back" th:value="${view}">
+              <label class="sr-only" th:for="'mb' + ${m['id']}">찾아간 사람</label>
+              <input th:id="'mb' + ${m['id']}" name="byName" class="input" maxlength="100" placeholder="찾아간 사람" style="height:36px; font-size:14px; width:110px;">
+              <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">대신 확인</button></form>
+            <form th:if="${canSettle or m['createdBy'] == loginUser.loginId}" th:action="@{/mail/{id}/return(id=${m['id']})}" method="post" style="margin:6px 0 0;"
+                  data-confirm="반송으로 기록할까요?">
+              <input type="hidden" name="back" th:value="${view}"><button type="submit" class="btn btn-plain btn-sm">반송</button></form>
+          </th:block>
+        </td>
+      </tr></tbody>
+    </table></div>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
