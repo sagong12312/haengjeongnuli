@@ -9,6 +9,9 @@ $taskName = 'HaengjeongnuliBlockNotice'
 $workDir = Join-Path $env:ProgramData 'Haengjeongnuli'
 $noticeFile = Join-Path $workDir 'block-notice.ps1'
 $log = Join-Path $workDir 'site-block.log'
+# 차단된 https 사이트를 '차단됨' 안내 화면으로 돌리기 위한 이 PC 전용 인증서 (목록의 도메인만, 다른 인증서를 만들 수 없는 CA 아님 인증서)
+$certName = 'Haengjeongnuli Block Notice'
+$ownAllow = Join-Path $workDir 'allowlist-own.txt'
 New-Item -ItemType Directory -Force -Path $workDir | Out-Null
 $script:fails = New-Object System.Collections.Generic.List[string]
 
@@ -77,6 +80,44 @@ function Strip-Hosts {
     return ,$out
 }
 
+function Remove-NoticeCert {
+    foreach ($store in @('Cert:\LocalMachine\My', 'Cert:\LocalMachine\Root')) {
+        Get-ChildItem $store -ErrorAction SilentlyContinue | Where-Object { $_.Subject -eq "CN=$certName" } | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# 브라우저 정책 목록(URLAllowlist 등)에 우리 항목만 넣고 빼기: 기관이 따로 넣은 항목은 그대로 둔다
+function Set-OwnList([string]$path, $values) {
+    $prev = @()
+    if (Test-Path $ownAllow) { $prev = @(Get-Content $ownAllow -ErrorAction SilentlyContinue) }
+    $existing = @()
+    if (Test-Path $path) {
+        $p = Get-ItemProperty $path
+        $existing = @(@((Get-Item $path).Property) | ForEach-Object { [string]$p.$_ } | Where-Object { $_ -and ($prev -notcontains $_) })
+        Remove-Item $path -Recurse -Force
+    }
+    $all = @($existing) + @($values)
+    if ($all.Count -gt 0) {
+        New-Item -Path $path -Force | Out-Null
+        $i = 1
+        foreach ($v in $all) { New-ItemProperty -Path $path -Name "$i" -Value $v -PropertyType String -Force | Out-Null; $i++ }
+    }
+}
+
+# https://도메인/ 으로 들어가면 '차단됨' 안내 화면으로 돌려 보내는지 실제로 확인 (hosts·인증서·안내 프로그램이 모두 맞아야 참)
+function Test-Redirect([string]$d) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $req = [System.Net.HttpWebRequest]::Create("https://$d/")
+        $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.Timeout = 6000
+        $res = $req.GetResponse(); $loc = [string]$res.Headers['Location']; $res.Close()
+        return ($loc -like '*/site-blocked*')
+    } catch {
+        if ($_.Exception.Response) { return ([string]$_.Exception.Response.Headers['Location'] -like '*/site-blocked*') }
+        return $false
+    }
+}
+
 function Finish([string]$okText) {
     Write-Host ''
     if ($script:fails.Count -eq 0) {
@@ -123,6 +164,10 @@ function Show-Status {
     }
     try { $c = New-Object System.Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 80); $c.Close(); Write-Host '  [정상] 차단 안내 프로그램이 켜져 있습니다' -ForegroundColor Green }
     catch { Write-Host '  [꺼짐] 차단 안내 프로그램 (차단은 되지만 안내 화면 대신 "연결할 수 없음"이 뜹니다)' -ForegroundColor Yellow }
+    if ($domains.Count -gt 0) {
+        if (Test-Redirect $domains[0]) { Write-Host ('  [정상] https://' + $domains[0] + ' 에 들어가면 "차단됨" 안내 화면으로 돌려 보냅니다') -ForegroundColor Green }
+        else { Write-Host '  [안 됨] "차단됨" 안내 화면으로 돌려 보내지 못합니다 — 브라우저 기본 차단 화면("관리자가 차단")이 대신 뜹니다' -ForegroundColor Yellow }
+    }
     foreach ($a in @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
         $sv = @((Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses)
         Write-Host ("  DNS " + $a.Name + ': ' + $(if ($sv.Count) { $sv -join ', ' } else { '자동' }))
@@ -153,14 +198,18 @@ if ($Remove) {
                 Remove-ItemProperty -Path $k -Name StartupBoostEnabled -ErrorAction SilentlyContinue
             }
         }
+        foreach ($k in $policyKeys) { Set-OwnList "$k\URLAllowlist" @() }
+        Remove-Item $ownAllow -Force -ErrorAction SilentlyContinue
         if (Test-Path "$ffRoot\WebsiteFilter") { Remove-Item "$ffRoot\WebsiteFilter" -Recurse -Force }
         if (Test-Path "$ffRoot\DNSOverHTTPS") { Remove-Item "$ffRoot\DNSOverHTTPS" -Recurse -Force }
     }
+    Step '차단 안내용 인증서 지우기' { Remove-NoticeCert }
     Step 'hosts 파일 되돌리기' {
         $kept = Strip-Hosts
         Write-HostsLines $kept
     }
     Step '차단 안내 프로그램 지우기' {
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
         Remove-Item $noticeFile -Force -ErrorAction SilentlyContinue
     }
@@ -183,7 +232,162 @@ if ($domains.Count -eq 0) {
 }
 Write-Host '유해사이트 차단을 적용합니다...'
 
-# 1) 가장 중요한 것부터: 크롬·엣지·웨일에서 목록의 사이트(하위 주소 포함) 막기, DNS-over-HTTPS 끄기
+# 1) hosts 파일: 목록의 사이트(그 자체·www·m)를 이 PC(127.0.0.1)로 — 여기서 '차단됨' 안내 화면으로 돌려 보낸다
+$script:hostsOk = $false
+Step 'hosts 파일' {
+    try { [System.IO.File]::WriteAllLines("$hosts.haengjeongnuli.bak", [string[]](Read-HostsLines)) } catch { Log ('hosts 백업 건너뜀 ' + $_.Exception.Message) }
+    $kept = Strip-Hosts
+    $kept.Add($begin)
+    foreach ($d in $domains) { foreach ($h in @($d, "www.$d", "m.$d")) { $kept.Add("127.0.0.1 $h") } }
+    $kept.Add($end)
+    Write-HostsLines $kept
+    $script:hostsOk = $true
+}
+
+# 2) 차단 안내용 인증서: https 사이트도 '차단됨' 화면으로 돌리려면 이 PC가 믿는 인증서가 필요하다
+#    목록의 도메인 이름만 담고(CA 아님), 개인 키는 이 PC 밖으로 빼낼 수 없게 만든다
+$script:certThumb = ''
+Step '차단 안내용 인증서 (https 사이트를 "차단됨" 화면으로)' {
+    Remove-NoticeCert
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($d in $domains) { $names.Add($d); $names.Add('*.' + $d) }
+    $c = New-SelfSignedCertificate -Subject "CN=$certName" -FriendlyName $certName -DnsName $names -CertStoreLocation 'Cert:\LocalMachine\My' `
+        -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(5) `
+        -TextExtension @('2.5.29.19={text}CA=false', '2.5.29.37={text}1.3.6.1.5.5.7.3.1')
+    $pub = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(, $c.RawData)
+    $pub.FriendlyName = $certName
+    $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+    $store.Open('ReadWrite'); $store.Add($pub); $store.Close()
+    $script:certThumb = $c.Thumbprint
+}
+
+# 3) 차단 안내 프로그램: 이 PC 의 80(http)·443(https) 으로 온 접속을 행정누리 '차단됨' 화면으로 돌려 보낸다 (127.0.0.1 에서만 받음)
+$notice = @'
+$base = '__BASE__'
+$thumb = '__THUMB__'
+$cert = $null
+if ($thumb) { $cert = Get-Item ('Cert:\LocalMachine\My\' + $thumb) -ErrorAction SilentlyContinue }
+$handle = {
+    param($client, $cert, $base, $tls)
+    try {
+        $client.ReceiveTimeout = 5000; $client.SendTimeout = 5000
+        $s = $client.GetStream()
+        if ($tls) {
+            $ssl = New-Object System.Net.Security.SslStream($s, $false)
+            $ssl.ReadTimeout = 5000; $ssl.WriteTimeout = 5000
+            $ssl.AuthenticateAsServer($cert, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+            $s = $ssl
+        }
+        $buf = New-Object byte[] 16384
+        $n = 0
+        while ($n -lt $buf.Length) {
+            $r = $s.Read($buf, $n, $buf.Length - $n)
+            if ($r -le 0) { break }
+            $n += $r
+            if ([System.Text.Encoding]::ASCII.GetString($buf, 0, $n).Contains("`r`n`r`n")) { break }
+        }
+        $head = [System.Text.Encoding]::ASCII.GetString($buf, 0, $n)
+        $site = ''
+        if ($head -match '(?im)^host:\s*([A-Za-z0-9.\-]+)') { $site = $Matches[1].ToLowerInvariant() }
+        $loc = $base + '/site-blocked?site=' + [Uri]::EscapeDataString($site)
+        $body = [System.Text.Encoding]::UTF8.GetBytes('<!doctype html><meta charset="utf-8"><title>차단됨</title><p>차단된 사이트입니다. <a href="' + $loc + '">안내 화면으로</a></p>')
+        $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 302 Found`r`nLocation: $loc`r`nCache-Control: no-store`r`nContent-Type: text/html; charset=utf-8`r`nContent-Length: " + $body.Length + "`r`nConnection: close`r`n`r`n")
+        $s.Write($hdr, 0, $hdr.Length); $s.Write($body, 0, $body.Length); $s.Flush()
+    } catch { } finally { $client.Close() }
+}
+# 지킴이: 백신 등이 hosts 를 되돌려 놓으면 '차단됨' 화면으로 못 가므로, 정책 예외를 거둬 브라우저 기본 차단으로 막는다 (되살아나면 다시 예외)
+$ownFile = '__OWN__'
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$keys = @('HKLM:\SOFTWARE\Policies\Google\Chrome', 'HKLM:\SOFTWARE\Policies\Microsoft\Edge', 'HKLM:\SOFTWARE\Policies\Naver\Naver Whale')
+$ffEx = 'HKLM:\SOFTWARE\Policies\Mozilla\Firefox\WebsiteFilter\Exceptions'
+function Write-List([string]$path, $values) {
+    if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+    if (@($values).Count -eq 0) { return }
+    New-Item -Path $path -Force | Out-Null
+    $i = 1
+    foreach ($v in $values) { New-ItemProperty -Path $path -Name "$i" -Value $v -PropertyType String -Force | Out-Null; $i++ }
+}
+function Guard {
+    try {
+        if (-not (Test-Path $ownFile)) { return }
+        $own = @(Get-Content $ownFile | Where-Object { $_ })
+        if ($own.Count -eq 0) { return }
+        $fs = [System.IO.File]::Open($hostsPath, 'Open', 'Read', 'ReadWrite')
+        try { $txt = (New-Object System.IO.StreamReader($fs)).ReadToEnd() } finally { $fs.Close() }
+        $ok = $txt.Contains('# >>> haengjeongnuli site-block')
+        foreach ($k in $keys) {
+            if (-not (Test-Path "$k\URLBlocklist")) { continue }
+            $path = "$k\URLAllowlist"
+            $vals = @()
+            if (Test-Path $path) { $pp = Get-ItemProperty $path; $vals = @(@((Get-Item $path).Property) | ForEach-Object { [string]$pp.$_ }) }
+            $others = @($vals | Where-Object { $own -notcontains $_ })
+            $has = @($vals | Where-Object { $own -contains $_ }).Count -gt 0
+            if ($ok -ne $has) { if ($ok) { Write-List $path (@($others) + @($own)) } else { Write-List $path $others } }
+        }
+        $ffHas = Test-Path $ffEx
+        if ($ok -ne $ffHas -and (Test-Path 'HKLM:\SOFTWARE\Policies\Mozilla\Firefox\WebsiteFilter\Block')) {
+            if ($ok) { Write-List $ffEx @($own | ForEach-Object { '*://' + $_.TrimStart('.') + '/*' }) } else { Write-List $ffEx @() }
+        }
+    } catch { }
+}
+Guard
+$watch = [System.Diagnostics.Stopwatch]::StartNew()
+$ls = New-Object System.Collections.ArrayList
+foreach ($port in @(80, 443)) {
+    if ($port -eq 443 -and -not $cert) { continue }
+    try { $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port); $l.Start(); [void]$ls.Add(@($l, ($port -eq 443))) } catch { }
+}
+if ($ls.Count -eq 0) { exit 1 }
+$pool = [runspacefactory]::CreateRunspacePool(1, 16)
+$pool.Open()
+$jobs = New-Object System.Collections.ArrayList
+while ($true) {
+    $busy = $false
+    foreach ($e in $ls) {
+        if ($e[0].Pending()) {
+            $busy = $true
+            $c = $e[0].AcceptTcpClient()
+            $ps = [powershell]::Create(); $ps.RunspacePool = $pool
+            [void]$ps.AddScript($handle).AddArgument($c).AddArgument($cert).AddArgument($base).AddArgument($e[1])
+            [void]$jobs.Add(@($ps, $ps.BeginInvoke()))
+        }
+    }
+    for ($i = $jobs.Count - 1; $i -ge 0; $i--) {
+        if ($jobs[$i][1].IsCompleted) { try { [void]$jobs[$i][0].EndInvoke($jobs[$i][1]) } catch { }; $jobs[$i][0].Dispose(); $jobs.RemoveAt($i) }
+    }
+    if ($watch.Elapsed.TotalSeconds -ge 30) { Guard; $watch.Restart() }
+    if (-not $busy) { Start-Sleep -Milliseconds 15 }
+}
+'@
+$script:noticeOk = $false
+Step '차단 안내 프로그램' {
+    Set-Content -Path $noticeFile -Value $notice.Replace('__BASE__', $noticeBase).Replace('__THUMB__', $script:certThumb).Replace('__OWN__', $ownAllow) -Encoding UTF8
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $noticeFile + '"')
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Start-ScheduledTask -TaskName $taskName
+    Start-Sleep -Seconds 2
+    try { $c = New-Object System.Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 80); $script:noticeOk = $true; $c.Close() } catch { }
+    if (-not $script:noticeOk) { Write-Host '    (80·443 번 포트를 다른 프로그램이 쓰고 있으면 안내 화면은 뜨지 않지만 차단은 됩니다)' -ForegroundColor Yellow }
+}
+
+# 실제로 https://도메인 이 '차단됨' 화면으로 가는지 확인. 되면 그 주소들은 브라우저 기본 차단 화면 대신 안내 화면으로 보낸다
+Clear-DnsClientCache -ErrorAction SilentlyContinue
+$script:redirectOk = $false
+if ($script:hostsOk -and $script:certThumb) {
+    for ($t = 0; $t -lt 3 -and -not $script:redirectOk; $t++) { if (Test-Redirect $domains[0]) { $script:redirectOk = $true } else { Start-Sleep -Seconds 1 } }
+}
+if ($script:redirectOk) { Write-Host '  [완료] 차단된 사이트에 들어가면 행정누리 "차단됨" 안내 화면으로 이동합니다' -ForegroundColor Green }
+else { Write-Host '  [주의] "차단됨" 안내 화면으로 돌려 보내지 못해, 브라우저 기본 차단 화면("관리자가 차단")으로 막습니다' -ForegroundColor Yellow; Log '안내 화면 이동 안 됨: 브라우저 기본 차단 화면 사용' }
+
+
+# 4) 크롬·엣지·웨일: 목록의 사이트(하위 주소 포함) 막기, DNS-over-HTTPS 끄기
+#    안내 화면 이동이 되면 그 자체·www·m 주소만 정책 예외로 두어 hosts → '차단됨' 화면으로 가게 하고, 나머지 하위 주소는 정책으로 막는다
+$own = @()
+if ($script:redirectOk) { foreach ($d in $domains) { $own += ".$d"; $own += ".www.$d"; $own += ".m.$d" } }
 Step '크롬·엣지·웨일 차단 정책' {
     foreach ($k in $policyKeys) {
         New-Item -Path $k -Force | Out-Null
@@ -195,10 +399,12 @@ Step '크롬·엣지·웨일 차단 정책' {
         New-Item -Path "$k\URLBlocklist" -Force | Out-Null
         $i = 1
         foreach ($d in $domains) { New-ItemProperty -Path "$k\URLBlocklist" -Name "$i" -Value $d -PropertyType String -Force | Out-Null; $i++ }
+        Set-OwnList "$k\URLAllowlist" $own
     }
+    Set-Content -Path $ownAllow -Value $own -Encoding UTF8
 }
 
-# 2) Firefox
+# 5) Firefox (안내 화면 이동이 되면 Windows 인증서를 믿게 하고, 그 자체·www·m 주소는 예외로)
 Step 'Firefox 차단 정책' {
     if (Test-Path "$ffRoot\WebsiteFilter") { Remove-Item "$ffRoot\WebsiteFilter" -Recurse -Force }
     New-Item -Path $ffBlock -Force | Out-Null
@@ -207,61 +413,19 @@ Step 'Firefox 차단 정책' {
         New-ItemProperty -Path $ffBlock -Name "$i" -Value "*://$d/*" -PropertyType String -Force | Out-Null; $i++
         New-ItemProperty -Path $ffBlock -Name "$i" -Value "*://*.$d/*" -PropertyType String -Force | Out-Null; $i++
     }
+    if ($script:redirectOk) {
+        New-Item -Path "$ffRoot\WebsiteFilter\Exceptions" -Force | Out-Null
+        $i = 1
+        foreach ($d in $domains) { foreach ($h in @($d, "www.$d", "m.$d")) { New-ItemProperty -Path "$ffRoot\WebsiteFilter\Exceptions" -Name "$i" -Value "*://$h/*" -PropertyType String -Force | Out-Null; $i++ } }
+        New-Item -Path "$ffRoot\Certificates" -Force | Out-Null
+        Set-ItemProperty -Path "$ffRoot\Certificates" -Name ImportEnterpriseRoots -Value 1 -Type DWord
+    }
     New-Item -Path "$ffRoot\DNSOverHTTPS" -Force | Out-Null
     Set-ItemProperty -Path "$ffRoot\DNSOverHTTPS" -Name Enabled -Value 0 -Type DWord
     Set-ItemProperty -Path "$ffRoot\DNSOverHTTPS" -Name Locked -Value 1 -Type DWord
 }
 
-# 3) hosts 파일: 다른 브라우저·프로그램도 목록의 사이트를 이 PC(127.0.0.1)로
-Step 'hosts 파일' {
-    try { [System.IO.File]::WriteAllLines("$hosts.haengjeongnuli.bak", [string[]](Read-HostsLines)) } catch { Log ('hosts 백업 건너뜀 ' + $_.Exception.Message) }
-    $kept = Strip-Hosts
-    $kept.Add($begin)
-    foreach ($d in $domains) { $kept.Add("127.0.0.1 $d"); $kept.Add("127.0.0.1 www.$d") }
-    $kept.Add($end)
-    Write-HostsLines $kept
-}
-
-# 4) 차단 안내 프로그램: 이 PC 의 80 번(http)으로 온 접속을 행정누리 차단 안내 화면으로 (127.0.0.1 에서만 받음)
-$notice = @'
-$base = '__BASE__'
-$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 80)
-try { $listener.Start() } catch { exit 1 }
-while ($true) {
-    $client = $listener.AcceptTcpClient()
-    try {
-        $client.ReceiveTimeout = 3000
-        $stream = $client.GetStream()
-        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII)
-        $site = ''
-        $line = $reader.ReadLine()
-        while ($line) {
-            $line = $reader.ReadLine()
-            if ($line -match '^[Hh]ost:\s*([A-Za-z0-9.\-]+)') { $site = $Matches[1] }
-        }
-        $loc = $base + '/site-blocked?site=' + [Uri]::EscapeDataString($site)
-        $resp = "HTTP/1.1 302 Found`r`nLocation: $loc`r`nCache-Control: no-store`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"
-        $bytes = [System.Text.Encoding]::ASCII.GetBytes($resp)
-        $stream.Write($bytes, 0, $bytes.Length)
-    } catch { } finally { $client.Close() }
-}
-'@
-$script:noticeOk = $false
-Step '차단 안내 프로그램' {
-    Set-Content -Path $noticeFile -Value $notice.Replace('__BASE__', $noticeBase) -Encoding UTF8
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $noticeFile + '"')
-    $trigger = New-ScheduledTaskTrigger -AtStartup
-    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-    Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-    Start-ScheduledTask -TaskName $taskName
-    Start-Sleep -Seconds 2
-    try { $c = New-Object System.Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 80); $script:noticeOk = $true; $c.Close() } catch { }
-    if (-not $script:noticeOk) { Write-Host '    (80 번 포트를 다른 프로그램이 쓰고 있으면 안내 화면은 뜨지 않지만 차단은 됩니다)' -ForegroundColor Yellow }
-}
-
-# 5) 거르는 DNS: 네트워크 장치마다 따로 (VPN·가상 장치에서 실패해도 나머지는 바꾼다)
+# 6) 거르는 DNS: 네트워크 장치마다 따로 (VPN·가상 장치에서 실패해도 나머지는 바꾼다)
 if ($dns.Count -gt 0) {
     Step ('거르는 DNS (' + ($dns -join ', ') + ')') {
         $changed = 0

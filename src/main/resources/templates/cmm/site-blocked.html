@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('접속이 차단된 사이트')}"></head>
+<head th:replace="~{fragments/layout :: head('차단됨 · 접속이 차단된 사이트')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: header('home')}"></header>
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
+  <p style="margin:0;"><span class="badge badge-red" style="font-size:22px; padding:6px 16px;">차단됨</span></p>
   <h1>접속이 차단된 사이트입니다</h1>
   <section class="panel" style="gap:8px;">
     <p style="margin:0; font-size:20px;" th:if="${site}"><b th:text="${site}">사이트</b></p>

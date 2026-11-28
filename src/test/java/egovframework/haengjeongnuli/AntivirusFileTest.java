@@ -116,6 +116,11 @@ class AntivirusFileTest {
         String s = siteBlock.script("https://localhost:8443");
         assertThat(s).contains("param([switch]$Remove, [switch]$Check)").contains("Show-Status").contains("StartupBoostEnabled")
                 .contains("BackgroundModeEnabled").contains("Stop-Process").contains("안티바이러스 프로그램");
+        // 차단된 https 사이트도 '차단됨' 안내 화면으로: 이 PC 전용 인증서(CA 아님), 443 안내 프로그램, 실제 이동 확인 뒤에만 정책 예외
+        assertThat(s).contains("New-SelfSignedCertificate").contains("CA=false").contains("NonExportable")
+                .contains("AuthenticateAsServer").contains("@(80, 443)").contains("/site-blocked?site=")
+                .contains("Test-Redirect").contains("if ($script:redirectOk)").contains("URLAllowlist").contains("ImportEnterpriseRoots")
+                .contains("function Guard").contains("Remove-NoticeCert");
         // 점검만 할 때는 관리자 권한을 묻지 않는다
         assertThat(s).contains("if (-not $Check -and -not $me.IsInRole");
         // 관리자 목록이 비어 있어도 기본 목록으로 막는다 (빈 스크립트가 나가지 않음)
