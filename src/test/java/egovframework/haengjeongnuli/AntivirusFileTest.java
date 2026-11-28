@@ -85,6 +85,24 @@ class AntivirusFileTest {
     }
 
     @Test
+    void 항목_추가할_때_설치_파일도_한_번에_올린다() throws Exception {
+        var admin = TestUsers.mvcAs(ctx, TestUsers.admin());
+        String page = admin.perform(get("/admin/security-apps")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("② 설치 파일 바로 받기").contains("enctype=\"multipart/form-data\"");
+        String name = "한번에백신-" + UUID.randomUUID().toString().substring(0, 6);
+        byte[] bytes = ("MZ " + name).getBytes(StandardCharsets.UTF_8);
+        admin.perform(multipart("/admin/security-apps").file(new MockMultipartFile("file", "av_setup.msi", "application/octet-stream", bytes))
+                .param("name", name).param("purpose", "검사").param("target", "STAFF"));
+        SecurityAppVO a = apps.all().stream().filter(x -> name.equals(x.getName())).findFirst().orElseThrow();
+        assertThat(a.isHasFile()).isTrue();
+        assertThat(a.getFileName()).isEqualTo("av_setup.msi");
+        // 파일 없이 고치면 올린 파일은 그대로
+        admin.perform(multipart("/admin/security-apps").param("appId", String.valueOf(a.getAppId())).param("name", name).param("purpose", "검사2").param("target", "STAFF"));
+        assertThat(apps.get(a.getAppId()).isHasFile()).isTrue();
+        assertThat(apps.get(a.getAppId()).getPurpose()).isEqualTo("검사2");
+    }
+
+    @Test
     void 다른_첨부는_여전히_20MB_까지() throws Exception {
         byte[] big = new byte[21 * 1024 * 1024];
         var staff = TestUsers.mvcAs(ctx, TestUsers.general());

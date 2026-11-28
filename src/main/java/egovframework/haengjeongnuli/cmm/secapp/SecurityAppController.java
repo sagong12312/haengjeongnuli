@@ -23,6 +23,9 @@ public class SecurityAppController {
     @org.springframework.beans.factory.annotation.Autowired
     private SecurityAppFiles files;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.security.SecurityWeb.Reauth reauth;
+
     public SecurityAppController(SecurityAppService apps, AuditService audit) {
         this.apps = apps;
         this.audit = audit;
@@ -99,8 +102,12 @@ public class SecurityAppController {
     }
 
     @GetMapping("/admin/security-apps")
-    public String admin(@RequestParam(required = false) Long app, @RequestParam(required = false) Long edit, Model model) {
+    public String admin(@RequestParam(required = false) Long app, @RequestParam(required = false) Long edit, Model model,
+                        jakarta.servlet.http.HttpSession session) {
         model.addAttribute("apps", apps.all());
+        // 파일 올리기는 비밀번호 확인 뒤 이어서 할 수 없으므로(파일은 다시 골라야 함) 미리 알려 준다
+        model.addAttribute("needReauth", !reauth.fresh(session));
+        model.addAttribute("reauthMinutes", reauth.minutes());
         model.addAttribute("activeUsers", apps.activeUsers());
         if (app != null && apps.get(app) != null) {
             model.addAttribute("target", apps.get(app));
@@ -116,12 +123,32 @@ public class SecurityAppController {
                        @RequestParam(required = false) String guide, @RequestParam(required = false) String url,
                        @RequestParam(defaultValue = "false") boolean required, @RequestParam(required = false) Integer sortNo,
                        @RequestParam(required = false) String target, @RequestParam(required = false) String checkUrl,
+                       @RequestParam(value = "file", required = false) org.springframework.web.multipart.MultipartFile file,
                        RedirectAttributes ra) {
+        java.util.Set<Long> before = new java.util.HashSet<>();
+        apps.all().forEach(x -> before.add(x.getAppId()));
         String problem = apps.save(appId, name, purpose, guide, url, required, sortNo, target, checkUrl, me.getLoginId());
-        if (problem == null) {
-            audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + (appId == null ? "새 항목" : appId), name + " " + (url == null ? "" : url));
+        if (problem != null) {
+            ra.addFlashAttribute("message", problem);
+            return "redirect:/admin/security-apps";
         }
-        ra.addFlashAttribute("message", problem == null ? "저장했습니다: " + name : problem);
+        audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + (appId == null ? "새 항목" : appId), name + " " + (url == null ? "" : url));
+        String msg = "저장했습니다: " + name;
+        if (file != null && !file.isEmpty()) {
+            Long id = appId;
+            if (id == null) {
+                id = apps.all().stream().map(SecurityAppVO::getAppId).filter(x -> !before.contains(x)).findFirst().orElse(null);
+            }
+            String fp = id == null ? "설치 파일을 붙일 항목을 찾지 못했습니다." : files.store(id, file, me.getLoginId());
+            if (fp == null) {
+                SecurityAppVO a = apps.get(id);
+                audit.record(AuditAction.SECURITY_APP_SAVE, "안티바이러스 프로그램 " + id, "설치 파일 올림: " + a.getFileName() + " SHA-256 " + a.getFileSha256());
+                msg += " · 설치 파일도 올렸습니다 (" + a.getFileName() + "). 직원·민원인이 ② 파일로 바로 받을 수 있습니다.";
+            } else {
+                msg += " · 설치 파일은 올리지 못했습니다: " + fp;
+            }
+        }
+        ra.addFlashAttribute("message", msg);
         return "redirect:/admin/security-apps";
     }
 

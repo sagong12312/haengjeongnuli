@@ -14,9 +14,14 @@
     새 판을 배포했거나 다시 설치하게 할 때는 <b>다시 확인 요청</b>을 누르면 모든 직원의 확인이 초기화됩니다.
     실제 설치 여부는 기관의 PC 보안 점검 도구(예: 내PC지키미, 패치관리시스템)로 따로 확인하세요.</p>
 
+  <div class="alert" th:if="${needReauth}" role="status" style="border:1px solid #c9a227; background:#fff8e1; padding:12px 16px; border-radius:8px;">
+    설치 파일을 올리려면 먼저 <b>비밀번호 확인</b>을 해 주세요. 확인하지 않고 올리면 비밀번호를 묻는 화면으로 넘어가면서 고른 파일이 사라집니다 (파일은 다시 골라야 합니다).
+    <a class="btn btn-primary btn-sm" style="margin-left:8px;" th:href="@{/reauth(next='/admin/security-apps')}">비밀번호 확인</a>
+    <span class="muted" th:text="'(확인하면 ' + ${reauthMinutes} + '분 동안 다시 묻지 않습니다)'"></span></div>
+
   <section class="panel flush">
     <div class="panel-head"><h2>안내 항목</h2><span class="muted" th:text="'사용 중인 직원 ' + ${activeUsers} + '명'">직원</span></div>
-    <p th:if="${#lists.isEmpty(apps)}" class="hint" style="padding:18px 22px;">아직 항목이 없습니다. 아래에서 추가하세요. (예: 백신, 보안패치 관리, PC 보안 점검, 개인정보 검출, 문서 보안)</p>
+    <p th:if="${#lists.isEmpty(apps)}" class="hint" style="padding:18px 22px;">아직 항목이 없습니다. 아래 <b>항목 추가</b>에서 이름·용도를 적고, ① 사이트 주소나 ② 설치 파일(.exe·.msi·.zip)을 넣어 저장하세요. 저장한 뒤에는 이 표의 각 줄에서 <b>설치 파일 올리기 / 바꾸기</b>를 할 수 있습니다. (예: 백신, 보안패치 관리, PC 보안 점검, 개인정보 검출, 문서 보안)</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(apps)}"><table class="list" style="min-width:900px">
       <thead><tr><th scope="col">순서</th><th scope="col" style="text-align:left">프로그램</th><th scope="col">구분</th><th scope="col">대상</th><th scope="col">판</th>
         <th scope="col">확인한 직원</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead>
@@ -57,7 +62,7 @@
       <li th:each="u : ${notAcked}" th:text="(${u['deptName']} ?: '부서 없음') + ' · ' + ${u['userName']}">직원</li></ul>
   </section>
 
-  <form class="panel" th:action="@{/admin/security-apps}" method="post" style="gap:14px;">
+  <form class="panel" th:action="@{/admin/security-apps}" method="post" enctype="multipart/form-data" style="gap:14px;">
     <h2 th:text="${editing} ? '항목 고치기: ' + ${editing.name} : '항목 추가'">항목 추가</h2>
     <input type="hidden" name="appId" th:if="${editing}" th:value="${editing.appId}">
     <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));">
@@ -74,7 +79,10 @@
           <option value="BOTH" th:selected="${editing != null and editing.target == 'BOTH'}">직원·민원인 모두</option></select></div>
     </div>
     <div class="field"><label for="sp">용도 <span class="req">*</span></label><input id="sp" name="purpose" class="input" required maxlength="300" th:value="${editing?.purpose}" placeholder="예: 악성코드를 막고 실시간 검사합니다."></div>
-    <div class="field"><label for="su">내려받는 곳 (http:// 또는 https://)</label><input id="su" name="url" class="input" maxlength="500" th:value="${editing?.url}" placeholder="예: https://배포서버.기관.go.kr/백신"></div>
+    <div class="field"><label for="su">① 사이트에서 내려받기 — 주소 (http:// 또는 https://)</label><input id="su" name="url" class="input" maxlength="500" th:value="${editing?.url}" placeholder="예: https://배포서버.기관.go.kr/백신"></div>
+    <div class="field"><label for="sfile">② 설치 파일 바로 받기 (.exe·.msi·.zip, 300MB까지, 선택)</label>
+      <input id="sfile" type="file" name="file" accept=".exe,.msi,.zip" class="input">
+      <p class="hint" style="margin:4px 0 0;" th:text="${editing != null and editing.hasFile} ? '지금 파일: ' + ${editing.fileName} + ' (' + ${editing.fileSizeLabel} + ') — 새 파일을 고르면 바뀝니다.' : '올리면 직원·민원인 화면에 ② 파일로 바로 받기 단추와 SHA-256 값이 나옵니다. ① 주소와 함께 넣어도 됩니다.'">안내</p></div>
     <div class="field"><label for="sc">설치 확인 주소 (선택)</label><input id="sc" name="checkUrl" class="input" maxlength="300" th:value="${editing?.checkUrl}" placeholder="예: http://127.0.0.1:14440/status">
       <p class="hint" style="margin:4px 0 0;">안티바이러스 프로그램이 이 PC에 띄우는 확인용 주소(127.0.0.1·localhost만)를 적으면, 화면이 그 주소에 응답이 오는지 확인한 뒤에만 '설치했습니다'를 받습니다. 비우면 본인 확인만 받습니다.</p></div>
     <div class="field"><label for="sg">설치 방법</label><textarea id="sg" name="guide" class="input" rows="4" maxlength="1300" th:text="${editing?.guide}" placeholder="1. 내려받은 파일을 실행합니다.&#10;2. 설치가 끝나면 PC를 다시 켭니다."></textarea></div>

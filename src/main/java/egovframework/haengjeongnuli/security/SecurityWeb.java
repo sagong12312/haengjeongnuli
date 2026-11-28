@@ -138,6 +138,15 @@ public final class SecurityWeb {
             return minutes;
         }
 
+        /** 지금 비밀번호 확인 없이 관리 작업(파일 올리기 포함)을 할 수 있는가 */
+        public boolean fresh(HttpSession s) {
+            if (minutes <= 0) {
+                return true;
+            }
+            Object at = s == null ? null : s.getAttribute(REAUTH_AT);
+            return at instanceof Instant i && i.isAfter(Instant.now().minusSeconds(minutes * 60L));
+        }
+
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
             if (minutes <= 0 || !"POST".equals(request.getMethod())) {
