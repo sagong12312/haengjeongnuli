@@ -61,6 +61,12 @@ function Show-Status {
     Write-Host ''
     Write-Host '== 지금 상태 ==' -ForegroundColor Cyan
     $okAll = $true
+    if ($domains.Count -eq 0) {
+        Write-Host '  [문제] 이 스크립트의 차단 목록이 비어 있습니다. 행정누리 시스템 관리 > 유해사이트 차단에서 "기본 차단 목록 넣기"를 누른 뒤 스크립트를 다시 받으세요' -ForegroundColor Red
+        $okAll = $false
+    } else {
+        Write-Host ("  이 스크립트의 차단 목록: 도메인 " + $domains.Count + '개')
+    }
     foreach ($k in $policyKeys) {
         $n = 0
         if (Test-Path "$k\URLBlocklist") { $n = @((Get-Item "$k\URLBlocklist").Property).Count }
@@ -135,6 +141,13 @@ if ($Remove) {
     exit
 }
 
+if ($domains.Count -eq 0) {
+    Write-Host '차단 목록이 비어 있어 적용할 것이 없습니다.' -ForegroundColor Red
+    Write-Host '행정누리 시스템 관리 > 유해사이트 차단에서 "기본 차단 목록 넣기"를 누른 뒤 이 스크립트를 다시 받아 실행하세요.' -ForegroundColor Red
+    Log '중단: 차단 목록이 비어 있음'
+    Read-Host '끝내려면 Enter'
+    exit
+}
 Write-Host '유해사이트 차단을 적용합니다...'
 
 # 1) 가장 중요한 것부터: 크롬·엣지·웨일에서 목록의 사이트(하위 주소 포함) 막기, DNS-over-HTTPS 끄기

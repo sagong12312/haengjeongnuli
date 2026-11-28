@@ -100,5 +100,7 @@ class AntivirusFileTest {
                 .contains("BackgroundModeEnabled").contains("Stop-Process").contains("안티바이러스 프로그램");
         // 점검만 할 때는 관리자 권한을 묻지 않는다
         assertThat(s).contains("if (-not $Check -and -not $me.IsInRole");
+        // 목록이 비면 아무 말 없이 지나가지 않고 알려 준다
+        assertThat(s).contains("차단 목록이 비어 있어 적용할 것이 없습니다").contains("기본 차단 목록 넣기");
     }
 }
