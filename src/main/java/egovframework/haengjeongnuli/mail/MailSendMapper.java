@@ -18,19 +18,20 @@ public interface MailSendMapper {
             + "KIND AS \"kind\", CARRIER AS \"carrier\", TO_NAME AS \"toName\", TO_ZIP AS \"toZip\", TO_ADDR AS \"toAddr\", TO_ADDR2 AS \"toAddr2\", "
             + "TO_TEL AS \"toTel\", CONTENTS AS \"contents\", DOC_NO AS \"docNo\", QTY AS \"qty\", STATUS AS \"status\", TRACKING_NO AS \"trackingNo\", "
             + "SENT_AT AS \"sentAt\", SENT_BY AS \"sentBy\", FEE AS \"fee\", CHARGE_STATUS AS \"chargeStatus\", CHARGE_NOTE AS \"chargeNote\", "
-            + "SETTLED_AT AS \"settledAt\", SETTLED_BY AS \"settledBy\", DONE_AT AS \"doneAt\", RETURN_REASON AS \"returnReason\", MEMO AS \"memo\"";
+            + "SETTLED_AT AS \"settledAt\", SETTLED_BY AS \"settledBy\", DONE_AT AS \"doneAt\", RETURN_REASON AS \"returnReason\", MEMO AS \"memo\", WEIGHT_G AS \"weightG\"";
 
     @Select("SELECT SEQ_MAIL_SEND.NEXTVAL FROM DUAL")
     long nextId();
 
     @Insert("INSERT INTO MAIL_SEND (SEND_ID, REQUESTED_AT, REQ_BY, REQ_NAME, REQ_DEPT, KIND, CARRIER, TO_NAME, TO_ZIP, TO_ADDR, TO_ADDR2, TO_TEL, "
-            + "CONTENTS, DOC_NO, QTY, STATUS, CHARGE_STATUS, MEMO) VALUES (#{id}, #{at}, #{by}, #{byName}, #{dept, jdbcType=VARCHAR}, #{kind}, "
+            + "CONTENTS, DOC_NO, QTY, WEIGHT_G, STATUS, CHARGE_STATUS, MEMO) VALUES (#{id}, #{at}, #{by}, #{byName}, #{dept, jdbcType=VARCHAR}, #{kind}, "
             + "#{carrier, jdbcType=VARCHAR}, #{toName}, #{toZip, jdbcType=VARCHAR}, #{toAddr}, #{toAddr2, jdbcType=VARCHAR}, #{toTel, jdbcType=VARCHAR}, "
-            + "#{contents, jdbcType=VARCHAR}, #{docNo, jdbcType=VARCHAR}, #{qty}, 'REQ', 'NONE', #{memo, jdbcType=VARCHAR})")
+            + "#{contents, jdbcType=VARCHAR}, #{docNo, jdbcType=VARCHAR}, #{qty}, #{weightG, jdbcType=NUMERIC}, 'REQ', 'NONE', #{memo, jdbcType=VARCHAR})")
     int insert(@Param("id") long id, @Param("at") LocalDateTime at, @Param("by") String by, @Param("byName") String byName, @Param("dept") String dept,
                @Param("kind") String kind, @Param("carrier") String carrier, @Param("toName") String toName, @Param("toZip") String toZip,
                @Param("toAddr") String toAddr, @Param("toAddr2") String toAddr2, @Param("toTel") String toTel, @Param("contents") String contents,
-               @Param("docNo") String docNo, @Param("qty") int qty, @Param("memo") String memo);
+               @Param("docNo") String docNo, @Param("qty") int qty, @Param("weightG") Integer weightG,
+               @Param("memo") String memo);
 
     @Select("SELECT " + COLS + " FROM MAIL_SEND WHERE SEND_ID = #{id}")
     Map<String, Object> get(@Param("id") long id);

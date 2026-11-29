@@ -298,6 +298,16 @@
     out.textContent = r > 0 ? '예상 요금: ' + (r * n).toLocaleString('ko-KR') + '원 (' + r.toLocaleString('ko-KR') + '원 × ' + n + '통, 규격 25g 기준 · 부서 부과)'
       : '이 종류는 요금을 발송할 때 우편 담당이 적습니다.';
   }
+  var weight = form.querySelector('[name=weight]');
+  var LIMIT = { '준등기': 200 };
+  function checkWeight() {
+    if (!weight || !kind) return;
+    var g = parseInt((weight.value || '').replace(/[^0-9]/g, ''), 10);
+    var max = LIMIT[kind.value];
+    weight.setCustomValidity(max && g > max ? kind.value + '은(는) ' + max + 'g까지만 접수됩니다. 등기우편이나 택배로 바꿔 주세요.' : '');
+  }
+  if (weight) weight.addEventListener('input', checkWeight);
+  if (kind) kind.addEventListener('change', checkWeight);
   if (kind) kind.addEventListener('change', show);
   if (qty) qty.addEventListener('input', show);
   if (zip) zip.addEventListener('blur', function () {

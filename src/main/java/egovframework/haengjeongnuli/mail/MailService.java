@@ -24,7 +24,7 @@ import egovframework.haengjeongnuli.user.service.UserService;
 @Service
 public class MailService {
 
-    public static final List<String> KINDS = List.of("일반우편", "등기우편", "택배", "소포", "퀵·화물", "기타");
+    public static final List<String> KINDS = List.of("일반우편", "준등기", "등기우편", "택배", "소포", "퀵·화물", "기타");
     public static final List<String> CARRIERS = List.of("우체국", "CJ대한통운", "한진택배", "롯데택배", "로젠택배", "쿠팡", "기타");
     public static final List<String> CHARGE_KINDS = List.of("없음", "착불 요금", "대납 우편료", "보관료", "반송 요금", "기타");
     public static final Map<String, String> STATUS = Map.of("WAIT", "보관 중", "PICKED", "찾아감", "RETURNED", "반송");

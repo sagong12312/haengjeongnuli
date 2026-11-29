@@ -74,6 +74,7 @@ public class MailSendController {
         model.addAttribute("statuses", MailSendService.STATUS);
         model.addAttribute("carriers", MailService.CARRIERS);
         model.addAttribute("returnReasons", MailSendService.RETURN_REASONS);
+        model.addAttribute("rejectReasons", MailSendService.REJECT_REASONS);
         model.addAttribute("rates", send.rates());
         model.addAttribute("book", send.addressBook(u));
         model.addAttribute("canSettle", manager);
@@ -88,8 +89,8 @@ public class MailSendController {
                           @RequestParam(required = false) String toAddr, @RequestParam(required = false) String toAddr2,
                           @RequestParam(required = false) String toTel, @RequestParam(required = false) String contents,
                           @RequestParam(required = false) String docNo, @RequestParam(required = false) String qty,
-                          @RequestParam(required = false) String memo, RedirectAttributes ra) {
-        MailSendService.Result r = send.request(kind, toName, toZip, toAddr, toAddr2, toTel, contents, docNo, qty, memo, fresh(me));
+                          @RequestParam(required = false) String weight, @RequestParam(required = false) String memo, RedirectAttributes ra) {
+        MailSendService.Result r = send.request(kind, toName, toZip, toAddr, toAddr2, toTel, contents, docNo, qty, weight, memo, fresh(me));
         if (r.ok()) {
             audit.record(AuditAction.MAIL, "발송 " + r.id(), "요청: " + kind);
         }
@@ -121,9 +122,10 @@ public class MailSendController {
     }
 
     @PostMapping("/mail/send/{id:\\d+}/resend")
-    public String resend(@AuthenticationPrincipal LoginUser me, @PathVariable long id, @RequestParam(required = false) String toZip,
+    public String resend(@AuthenticationPrincipal LoginUser me, @PathVariable long id, @RequestParam(required = false) String kind,
+                         @RequestParam(required = false) String weight, @RequestParam(required = false) String toZip,
                          @RequestParam(required = false) String toAddr, @RequestParam(required = false) String toAddr2, RedirectAttributes ra) {
-        MailSendService.Result r = send.resend(id, toZip, toAddr, toAddr2, fresh(me));
+        MailSendService.Result r = send.resend(id, kind, weight, toZip, toAddr, toAddr2, fresh(me));
         if (r.ok()) {
             audit.record(AuditAction.MAIL, "발송 " + r.id(), "다시 보냄 (처음 " + id + ")");
         }
@@ -143,13 +145,13 @@ public class MailSendController {
         return back(view, status);
     }
 
-    @PostMapping("/mail/send/{id:\\d+}/{action:done|return}")
+    @PostMapping("/mail/send/{id:\\d+}/{action:done|return|reject}")
     public String finish(@AuthenticationPrincipal LoginUser me, @PathVariable long id, @PathVariable String action,
                          @RequestParam(required = false) String reason, @RequestParam(required = false) String view,
                          @RequestParam(required = false) String status, RedirectAttributes ra) {
         MailSendService.Result r = send.finish(id, action, reason, fresh(me));
         if (r.ok()) {
-            audit.record(AuditAction.MAIL, "발송 " + id, "done".equals(action) ? "배달 완료" : "반송: " + reason);
+            audit.record(AuditAction.MAIL, "발송 " + id, "done".equals(action) ? "배달 완료" : ("reject".equals(action) ? "접수 불가: " : "반송: ") + reason);
         }
         ra.addFlashAttribute("message", r.message());
         return back(view, status);
@@ -207,12 +209,12 @@ public class MailSendController {
         LoginUser u = fresh(me);
         boolean mine = "mine".equals(view) || !mail.canSettle(u);
         Csv csv = Csv.of("번호", "요청한 때", "요청 부서", "요청한 사람", "종류", "받는 분", "우편번호", "주소", "상세 주소", "전화", "내용물", "문서번호", "통수",
-                "상태", "업체", "등기·송장 번호", "발송한 때", "요금", "부과 상태", "반송 사유");
+                "상태", "업체", "등기·송장 번호", "발송한 때", "요금", "부과 상태", "반송 사유", "무게(g)");
         for (Map<String, Object> r : send.list("ALL".equals(status) ? null : status, mine, q, u)) {
             csv.row(r.get("id"), str(r.get("requestedAt")), r.get("reqDept"), r.get("reqName"), r.get("kind"), r.get("toName"), r.get("toZip"),
                     r.get("toAddr"), r.get("toAddr2"), r.get("toTel"), r.get("contents"), r.get("docNo"), r.get("qty"), r.get("statusLabel"),
                     r.get("carrier"), r.get("trackingNo"), str(r.get("sentAt")),
-                    r.get("fee") == null ? null : ((Number) r.get("fee")).longValue(), r.get("chargeStatusLabel"), r.get("returnReason"));
+                    r.get("fee") == null ? null : ((Number) r.get("fee")).longValue(), r.get("chargeStatusLabel"), r.get("returnReason"), r.get("weightG"));
         }
         return csv.download(YearMonth.now() + "_우편택배_발송대장.csv");
     }

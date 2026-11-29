@@ -25,6 +25,7 @@
       <div class="field"><label for="sk">종류 <span class="req">*</span></label><select id="sk" name="kind" class="select" required>
         <option th:each="k : ${kinds}" th:value="${k}" th:text="${k} + (${rates.get(k)} > 0 ? ' (' + ${#numbers.formatInteger(rates.get(k), 1, 'COMMA')} + '원)' : '')">등기우편</option></select></div>
       <div class="field"><label for="sq">통수</label><input id="sq" name="qty" class="input" inputmode="numeric" value="1" maxlength="5"></div>
+      <div class="field"><label for="sw">무게 (1통, g)</label><input id="sw" name="weight" class="input" inputmode="numeric" maxlength="6" placeholder="예: 120 (준등기는 200g까지)"></div>
       <div class="field"><label for="sn">받는 분(기관) <span class="req">*</span></label><input id="sn" name="toName" class="input" required maxlength="100" placeholder="예: ○○시청 회계과, 홍길동"></div>
       <div class="field"><label for="sz">우편번호 (5자리)</label><input id="sz" name="toZip" class="input" inputmode="numeric" maxlength="7" pattern="\d{3}-?\d{2}" placeholder="예: 30128"></div>
     </div>
@@ -37,6 +38,7 @@
     </div>
     <div class="field"><label for="sm">메모</label><input id="sm" name="memo" class="input" maxlength="300" placeholder="예: 내용증명 등본 3매, 오늘 꼭 발송"></div>
     <p class="hint" style="margin:0;" data-fee-estimate aria-live="polite"></p>
+    <p class="hint" style="margin:0;">준등기: 등기처럼 번호로 배달 과정을 조회할 수 있지만, 받는 분에게 직접 건네지 않고 우편함에 넣습니다(받는 분 서명 없음). 200g을 넘으면 준등기로 접수되지 않으니 등기우편이나 택배로 보내세요. 받은 것을 꼭 증명해야 하면 등기·내용증명을 고르세요.</p>
     <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">발송 요청</button></div>
   </form>
 
@@ -79,7 +81,7 @@
         <td data-label="고르기"><input type="checkbox" name="ids" form="labelForm" th:value="${m['id']}" th:attr="aria-label=${m['toName']} + ' 라벨'"
                th:checked="${m['status'] == 'REQ'}"></td>
         <td data-label="요청한 때" th:text="${#temporals.format(m['requestedAt'], 'MM-dd HH:mm')}">때</td>
-        <td data-label="종류"><span th:text="${m['kind']}">등기</span><small class="muted" style="display:block" th:text="${m['qty']} + '통'">1통</small></td>
+        <td data-label="종류"><span th:text="${m['kind']}">등기</span><small class="muted" style="display:block" th:text="${m['qty']} + '통' + (${m['weightG']} != null ? ' · ' + ${m['weightG']} + 'g' : '')">1통</small></td>
         <td class="left" data-label="받는 곳"><b th:text="${m['toName']}">받는 분</b>
           <small style="display:block" th:text="(${m['toZip']} != null ? '(' + ${m['toZip']} + ') ' : '') + ${m['toAddr']} + (${m['toAddr2']} != null ? ' ' + ${m['toAddr2']} : '')">주소</small>
           <small class="muted" style="display:block" th:text="(${m['toTel']} ?: '') + (${m['contents']} != null ? ' · ' + ${m['contents']} : '') + (${m['docNo']} != null ? ' · ' + ${m['docNo']} : '')">내용</small>
@@ -110,6 +112,13 @@
             <input th:id="'sf' + ${m['id']}" name="fee" class="input" data-money maxlength="20" style="height:36px; font-size:14px;"
                    th:value="${rates.get(m['kind'])} > 0 ? ${#numbers.formatInteger(rates.get(m['kind']) * m['qty'], 1, 'COMMA')} : ''" placeholder="요금(원)">
             <button type="submit" class="btn btn-primary btn-sm">발송</button></form>
+          <form th:if="${canSettle and m['status'] == 'REQ'}" th:action="@{/mail/send/{id}/reject(id=${m['id']})}" method="post"
+                style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 0; justify-content:center;">
+            <input type="hidden" name="view" th:value="${view}"><input type="hidden" name="status" th:value="${status}">
+            <label class="sr-only" th:for="'rj' + ${m['id']}">접수 불가 이유</label>
+            <select th:id="'rj' + ${m['id']}" name="reason" class="select" style="height:36px; font-size:14px;" required>
+              <option th:each="r : ${rejectReasons}" th:value="${r}" th:text="${r}">중량 초과</option></select>
+            <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">창구 접수 불가</button></form>
           <form th:if="${m['status'] == 'REQ' and (canSettle or m['reqBy'] == loginUser.loginId)}" th:action="@{/mail/send/{id}/cancel(id=${m['id']})}"
                 method="post" style="margin:6px 0 0;" data-confirm="발송 요청을 취소할까요?">
             <input type="hidden" name="view" th:value="${view}"><input type="hidden" name="status" th:value="${status}">
@@ -135,7 +144,13 @@
             <input th:id="'ra' + ${m['id']}" name="toAddr" class="input" maxlength="200" th:value="${m['toAddr']}" style="height:36px; font-size:14px;">
             <label class="sr-only" th:for="'ra2' + ${m['id']}">새 상세 주소</label>
             <input th:id="'ra2' + ${m['id']}" name="toAddr2" class="input" maxlength="100" th:value="${m['toAddr2']}" placeholder="상세 주소" style="height:36px; font-size:14px;">
-            <button type="submit" class="btn btn-primary btn-sm">주소 고쳐 다시 보내기</button></form>
+            <label class="sr-only" th:for="'rk' + ${m['id']}">다시 보낼 종류</label>
+            <select th:id="'rk' + ${m['id']}" name="kind" class="select" style="height:36px; font-size:14px;">
+              <option th:each="k : ${kinds}" th:value="${k}" th:text="${k}" th:selected="${k == m['suggestKind']}">등기우편</option></select>
+            <label class="sr-only" th:for="'rw' + ${m['id']}">무게(g)</label>
+            <input th:id="'rw' + ${m['id']}" name="weight" class="input" inputmode="numeric" maxlength="6" th:value="${m['weightG']}" placeholder="무게(g)" style="height:36px; font-size:14px;">
+            <small th:if="${m['heavy']}" style="display:block; color:var(--red-fg);">무게·요금 문제로 돌아왔습니다. 종류를 바꿔 보내세요.</small>
+            <button type="submit" class="btn btn-primary btn-sm" th:text="${m['heavy']} ? '종류 바꿔 다시 보내기' : '고쳐서 다시 보내기'">다시 보내기</button></form>
         </td>
       </tr></tbody>
     </table></div>
@@ -150,7 +165,7 @@
 
   <form th:if="${canSettle}" class="panel" th:action="@{/mail/send/rates}" method="post" style="gap:10px;">
     <h2>발송 요금표 (1통, 규격 25g 기준)</h2>
-    <p class="hint" style="margin:0;">발송할 때 요금 칸을 미리 채우는 값입니다. 실제 요금은 우체국 접수증대로 고쳐 적으세요. 기본값은 2026. 7. 1. 조정된 국내 통상우편 요금(규격 25g 500원) 기준이며, 등기·특급·증명 수수료는 우체국 안내로 확인한 뒤 고치세요. 0원이면 미리 채우지 않습니다(택배 등).</p>
+    <p class="hint" style="margin:0;">발송할 때 요금 칸을 미리 채우는 값입니다. 실제 요금은 우체국 접수증대로 고쳐 적으세요. 기본값은 2026. 7. 1. 조정된 국내 통상우편 요금(규격 25g 500원)과 준등기 1,800원(200g까지 단일 요금, 2026. 5. 11. 요금표) 기준이며, 등기·특급·증명 수수료는 우체국 안내로 확인한 뒤 고치세요. 0원이면 미리 채우지 않습니다(택배 등).</p>
     <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));">
       <div class="field" th:each="k : ${kinds}"><label th:for="'rt' + ${kStat.index}" th:text="${k}">종류</label>
         <input th:id="'rt' + ${kStat.index}" th:name="'rate_' + ${k}" class="input" data-money maxlength="12" th:value="${#numbers.formatInteger(rates.get(k), 1, 'COMMA')}"></div>

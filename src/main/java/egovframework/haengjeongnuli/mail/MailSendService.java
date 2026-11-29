@@ -28,7 +28,7 @@ import egovframework.haengjeongnuli.user.service.UserService;
 @Service
 public class MailSendService {
 
-    public static final List<String> KINDS = List.of("일반우편", "등기우편", "익일특급", "내용증명", "배달증명", "택배", "국제우편", "퀵·화물");
+    public static final List<String> KINDS = List.of("일반우편", "준등기", "등기우편", "익일특급", "내용증명", "배달증명", "택배", "국제우편", "퀵·화물");
     public static final Map<String, String> STATUS = new LinkedHashMap<>();
     static {
         STATUS.put("REQ", "발송 대기");
@@ -37,12 +37,17 @@ public class MailSendService {
         STATUS.put("RETURNED", "반송");
         STATUS.put("CANCELED", "요청 취소");
     }
-    public static final List<String> RETURN_REASONS = List.of("수취인 불명", "주소 불명", "이사 감", "수취 거절", "폐문 부재", "기타");
+    public static final List<String> RETURN_REASONS = List.of("수취인 불명", "주소 불명", "이사 감", "수취 거절", "폐문 부재", "중량 초과", "요금 부족", "기타");
+    /** 창구에서 접수가 안 될 때 (발송 전 되돌림) */
+    public static final List<String> REJECT_REASONS = List.of("중량 초과", "규격 초과(크기)", "요금 부족", "포장 불량", "주소 불명확", "기타");
+    /** 종류별 1통 최대 무게(g). 준등기는 200g을 넘으면 준등기로 접수되지 않는다 (우정사업본부 공고) */
+    public static final Map<String, Integer> MAX_WEIGHT = Map.of("준등기", 200);
 
     /** 요금표 기본값 (원, 1통·25g 규격 기준). 2026. 7. 1. 국내 통상우편 요금 조정(규격 25g 500원) 기준. 등기류는 수수료 확인 뒤 우편 담당이 고친다 */
     public static final Map<String, Long> DEFAULT_RATES = new LinkedHashMap<>();
     static {
         DEFAULT_RATES.put("일반우편", 500L);
+        DEFAULT_RATES.put("준등기", 1_800L);   // 우정사업본부 요금표(2026. 5. 11. 시행): 1통 1,800원, 200g까지 단일 요금, 우편함에 넣고 배달 완료 알림
         DEFAULT_RATES.put("등기우편", 2_900L);
         DEFAULT_RATES.put("익일특급", 3_900L);
         DEFAULT_RATES.put("내용증명", 4_200L);
@@ -118,8 +123,14 @@ public class MailSendService {
             return Result.fail("요금표는 " + mail.getManagerDept() + " 직원과 관리자만 고칩니다.");
         }
         StringBuilder sb = new StringBuilder();
+        Map<String, Long> current = rates();
         for (String k : KINDS) {
             String raw = values.get("rate_" + k);
+            if (raw == null) {
+                // 칸이 없으면(예: 새로 생긴 종류) 지금 값을 그대로 둔다
+                sb.append(k).append('=').append(current.get(k)).append('\n');
+                continue;
+            }
             long v;
             try {
                 Long p = raw == null || raw.isBlank() ? Long.valueOf(0) : Money.parse(raw);
@@ -174,6 +185,33 @@ public class MailSendService {
     @Transactional
     public Result request(String kind, String toName, String toZip, String toAddr, String toAddr2, String toTel, String contents, String docNo,
                           String qty, String memo, LoginUser me) {
+        return request(kind, toName, toZip, toAddr, toAddr2, toTel, contents, docNo, qty, null, memo, me);
+    }
+
+    /** 무게(g) 검사: 문제가 있으면 안내 문구, 없으면 null. 결과 무게는 w[0] */
+    static String checkWeight(String kind, String weight, Integer[] w) {
+        w[0] = null;
+        if (weight == null || weight.isBlank()) {
+            return null;
+        }
+        try {
+            w[0] = Integer.parseInt(weight.strip().replace(",", "").replaceAll("(?i)\\s*g$", "").strip());
+        } catch (NumberFormatException e) {
+            return "무게는 g 단위 숫자로 적어 주세요 (예: 120).";
+        }
+        if (w[0] < 1 || w[0] > 30_000) {
+            return "무게는 1g~30,000g(30kg)으로 적어 주세요.";
+        }
+        Integer max = MAX_WEIGHT.get(kind);
+        if (max != null && w[0] > max) {
+            return kind + "은(는) " + max + "g까지만 접수됩니다 (지금 " + w[0] + "g). 등기우편이나 택배(소포)로 바꿔 주세요.";
+        }
+        return null;
+    }
+
+    @Transactional
+    public Result request(String kind, String toName, String toZip, String toAddr, String toAddr2, String toTel, String contents, String docNo,
+                          String qty, String weight, String memo, LoginUser me) {
         if (!KINDS.contains(kind)) {
             return Result.fail("발송 종류를 고르세요.");
         }
@@ -195,6 +233,11 @@ public class MailSendService {
         if (q < 1 || q > 9999) {
             return Result.fail("통수는 1~9,999로 적어 주세요.");
         }
+        Integer[] w = new Integer[1];
+        String wp = checkWeight(kind, weight, w);
+        if (wp != null) {
+            return Result.fail(wp);
+        }
         String c = trim(contents, 200);
         String d = trim(docNo, 50);
         String m = trim(memo, 300);
@@ -203,7 +246,7 @@ public class MailSendService {
         }
         long id = mapper.nextId();
         mapper.insert(id, LocalDateTime.now(), me.getLoginId(), me.getUserName(), me.dept().isEmpty() ? null : me.dept(), kind, null,
-                a.name(), a.zip(), a.addr(), a.addr2(), a.tel(), c, d, q, m);
+                a.name(), a.zip(), a.addr(), a.addr2(), a.tel(), c, d, q, w[0], m);
         return new Result(true, "발송을 요청했습니다. " + mail.getManagerDept() + "에서 발송하면 알림이 갑니다."
                 + (estimate(kind, q) > 0 ? " (예상 요금 " + Money.won(estimate(kind, q)) + ", 부서 부과)" : ""), id);
     }
@@ -261,7 +304,7 @@ public class MailSendService {
         LocalDateTime now = LocalDateTime.now();
         for (Address a : list) {
             mapper.insert(mapper.nextId(), now, me.getLoginId(), me.getUserName(), me.dept().isEmpty() ? null : me.dept(), kind, null,
-                    a.name(), a.zip(), a.addr(), a.addr2(), a.tel(), c, d, 1, m);
+                    a.name(), a.zip(), a.addr(), a.addr2(), a.tel(), c, d, 1, null, m);
         }
         return new Result(true, list.size() + "곳에 발송을 요청했습니다." + (estimate(kind, list.size()) > 0
                 ? " (예상 요금 " + Money.won(estimate(kind, list.size())) + ", 부서 부과)" : ""), null);
@@ -281,9 +324,14 @@ public class MailSendService {
                 ? new Result(true, "발송 요청을 취소했습니다.", id) : Result.fail("이미 발송한 건은 취소할 수 없습니다.");
     }
 
-    /** 반송된 건을 같은 내용으로 다시 요청 (주소를 고쳐서) */
     @Transactional
     public Result resend(long id, String toZip, String toAddr, String toAddr2, LoginUser me) {
+        return resend(id, null, null, toZip, toAddr, toAddr2, me);
+    }
+
+    /** 반송·접수 불가된 건을 다시 요청: 주소를 고치거나, 중량 초과면 종류(예: 준등기 → 등기우편·택배)와 무게를 바꿔서 */
+    @Transactional
+    public Result resend(long id, String kind, String weight, String toZip, String toAddr, String toAddr2, LoginUser me) {
         Map<String, Object> r = mapper.get(id);
         if (r == null || !"RETURNED".equals(r.get("status"))) {
             return Result.fail("반송된 건만 다시 보낼 수 있습니다.");
@@ -294,8 +342,10 @@ public class MailSendService {
         String zip = toZip == null || toZip.isBlank() ? (String) r.get("toZip") : toZip;
         String addr = toAddr == null || toAddr.isBlank() ? (String) r.get("toAddr") : toAddr;
         String addr2 = toAddr == null || toAddr.isBlank() ? (String) r.get("toAddr2") : toAddr2;
-        return request((String) r.get("kind"), (String) r.get("toName"), zip, addr, addr2, (String) r.get("toTel"), (String) r.get("contents"),
-                (String) r.get("docNo"), String.valueOf(r.get("qty")), "다시 보냄 (처음 " + id + "번, 반송: " + r.get("returnReason") + ")", me);
+        String k = kind == null || kind.isBlank() ? (String) r.get("kind") : kind;
+        String wt = weight == null || weight.isBlank() ? (r.get("weightG") == null ? null : String.valueOf(r.get("weightG"))) : weight;
+        return request(k, (String) r.get("toName"), zip, addr, addr2, (String) r.get("toTel"), (String) r.get("contents"),
+                (String) r.get("docNo"), String.valueOf(r.get("qty")), wt, "다시 보냄 (처음 " + id + "번 " + r.get("kind") + ", 반송: " + r.get("returnReason") + ")", me);
     }
 
     /* ------------------------------------------------------------ 우편 담당: 발송·배달 완료·반송 */
@@ -314,7 +364,7 @@ public class MailSendService {
         if (c != null && !MailService.CARRIERS.contains(c)) {
             return Result.fail("배송 업체를 목록에서 고르세요.");
         }
-        boolean postal = List.of("일반우편", "등기우편", "익일특급", "내용증명", "배달증명", "국제우편").contains(kind);
+        boolean postal = List.of("일반우편", "준등기", "등기우편", "익일특급", "내용증명", "배달증명", "국제우편").contains(kind);
         if (c == null && postal) {
             c = "우체국";
         }
@@ -323,7 +373,7 @@ public class MailSendService {
             track = null;
         }
         // 우체국 국내 등기류는 등기번호 13자리
-        boolean registered = List.of("등기우편", "익일특급", "내용증명", "배달증명").contains(kind);
+        boolean registered = List.of("준등기", "등기우편", "익일특급", "내용증명", "배달증명").contains(kind);
         if (registered && track == null) {
             return Result.fail(kind + "은(는) 등기번호를 꼭 적어 주세요 (우체국 접수증의 13자리).");
         }
@@ -367,6 +417,23 @@ public class MailSendService {
             return mapper.move(id, "SENT", "DONE", LocalDateTime.now(), null) == 1
                     ? new Result(true, "배달 완료로 기록했습니다.", id) : Result.fail("발송한 건만 배달 완료로 기록할 수 있습니다.");
         }
+        if ("reject".equals(action)) {
+            // 창구에서 접수가 안 됨(중량·규격 초과 등): 보내지 않고 요청한 사람에게 되돌린다. 요금은 부과하지 않는다
+            if (!mail.canSettle(me)) {
+                return Result.fail("접수 불가 처리는 우편 담당만 합니다.");
+            }
+            String why = reason == null || reason.isBlank() ? null : reason.strip();
+            if (why == null || why.length() > 180) {
+                return Result.fail("접수가 안 된 이유를 고르세요.");
+            }
+            if (mapper.move(id, "REQ", "RETURNED", LocalDateTime.now(), "접수 불가: " + why) != 1) {
+                return Result.fail("발송 대기 중인 건만 접수 불가로 되돌릴 수 있습니다.");
+            }
+            notifications.notify((String) r.get("reqBy"), "요청한 " + r.get("kind") + "이(가) 우체국 창구에서 접수되지 않았습니다: " + r.get("toName")
+                    + " (" + why + "). " + (why.contains("중량") || why.contains("규격") ? "등기우편·택배 등으로 종류를 바꿔 " : "고쳐서 ")
+                    + "다시 보내 주세요. 요금은 부과되지 않았습니다.", "/mail/send?view=mine&status=RETURNED");
+            return new Result(true, "접수 불가로 되돌리고 요청한 직원에게 알렸습니다 (요금 부과 없음).", id);
+        }
         String why = reason == null || reason.isBlank() ? null : reason.strip();
         if (why == null || why.length() > 200) {
             return Result.fail("반송 사유를 고르거나 200자 이내로 적어 주세요.");
@@ -374,9 +441,14 @@ public class MailSendService {
         if (mapper.move(id, "SENT", "RETURNED", LocalDateTime.now(), why) != 1) {
             return Result.fail("발송한 건만 반송으로 기록할 수 있습니다.");
         }
+        boolean heavy = why.contains("중량") || why.contains("요금 부족");
         if (!owner) {
-            notifications.notify((String) r.get("reqBy"), "보낸 " + r.get("kind") + "이(가) 반송되었습니다: " + r.get("toName") + " (" + why
-                    + "). 주소를 고쳐 다시 보낼 수 있습니다.", "/mail/send?view=mine&status=RETURNED");
+            notifications.notify((String) r.get("reqBy"), "보낸 " + r.get("kind") + "이(가) 반송되었습니다: " + r.get("toName") + " (" + why + "). "
+                    + (heavy ? "종류(등기우편·택배 등)나 무게를 바꿔 다시 보낼 수 있습니다." : "주소를 고쳐 다시 보낼 수 있습니다."), "/mail/send?view=mine&status=RETURNED");
+        }
+        if (heavy && "BILLED".equals(r.get("chargeStatus"))) {
+            return new Result(true, "반송으로 기록했습니다. 처음 낸 요금(" + Money.won(((Number) r.get("fee")).longValue())
+                    + ")은 부과로 남아 있습니다. 우체국에서 돌려받았으면 부과·정산 화면에서 면제하세요.", id);
         }
         return new Result(true, "반송으로 기록했습니다.", id);
     }
@@ -426,6 +498,10 @@ public class MailSendService {
         m.put("statusLabel", STATUS.getOrDefault(String.valueOf(r.get("status")), ""));
         m.put("chargeStatusLabel", MailService.CHARGE_STATUS.getOrDefault(String.valueOf(r.get("chargeStatus")), ""));
         m.put("trackUrl", MailTrack.url((String) r.get("carrier"), (String) r.get("trackingNo")));
+        String why = r.get("returnReason") == null ? "" : String.valueOf(r.get("returnReason"));
+        m.put("heavy", why.contains("중량") || why.contains("규격") || why.contains("요금 부족"));
+        // 다시 보낼 때 권하는 종류: 준등기가 무게 때문에 안 됐으면 등기우편
+        m.put("suggestKind", Boolean.TRUE.equals(m.get("heavy")) && "준등기".equals(r.get("kind")) ? "등기우편" : r.get("kind"));
         return m;
     }
 

@@ -147,6 +147,37 @@ class MailSendTest {
         mvc.perform(post("/mail/send/rates").param("rate_일반우편", "500").param("rate_등기우편", "2,900").param("rate_익일특급", "3,900")
                 .param("rate_내용증명", "4,200").param("rate_배달증명", "4,500"));
         assertThat(send.rates().get("일반우편")).isEqualTo(500L);
+        // 준등기: 1,800원, 우체국 번호 13자리
+        assertThat(send.rates().get("준등기")).isEqualTo(1_800L);
+        var j = send.request("준등기", "홍길동", "30128", "세종특별자치시 한누리대로 2130", null, null, "안내문", null, "2", null, me);
+        assertThat(j.message()).contains("3,600원");
+        assertThat(send.send(j.id(), null, null, null, desk).message()).contains("등기번호");
+        assertThat(send.send(j.id(), null, "1234567890123", null, desk).ok()).isTrue();
+        // 무게: 준등기는 200g까지
+        assertThat(send.request("준등기", "홍길동", "30128", "세종특별자치시 한누리대로 2130", null, null, null, null, "1", "250g", null, me).message())
+                .contains("200g까지").contains("등기우편");
+        assertThat(send.request("일반우편", "홍길동", "30128", "세종특별자치시 한누리대로 2130", null, null, null, null, "1", "abc", null, me).message()).contains("무게");
+        // 창구에서 접수 불가(중량 초과) → 요금 없이 되돌림 → 등기우편으로 바꿔 다시 보냄
+        var h = send.request("준등기", "김철수", "04524", "서울특별시 중구 세종대로 110", null, null, "서류 묶음", null, "1", "180", null, me);
+        assertThat(h.ok()).as(h.message()).isTrue();
+        assertThat(send.finish(h.id(), "reject", "중량 초과", me).ok()).isFalse();
+        var rj = send.finish(h.id(), "reject", "중량 초과", desk);
+        assertThat(rj.ok()).as(rj.message()).isTrue();
+        assertThat(notifications.recent(me.getLoginId(), 10)).anyMatch(n -> n.getMessage().contains("접수되지 않았습니다") && n.getMessage().contains("종류를 바꿔"));
+        Map<String, Object> back = send.list("RETURNED", true, null, me).stream().filter(x -> h.id().equals(((Number) x.get("id")).longValue())).findFirst().orElseThrow();
+        assertThat(back.get("chargeStatus")).isEqualTo("NONE");
+        assertThat(back.get("suggestKind")).isEqualTo("등기우편");
+        assertThat(send.resend(h.id(), "준등기", "260", null, null, null, me).message()).contains("200g까지");
+        var re = send.resend(h.id(), "등기우편", "260", null, null, null, me);
+        assertThat(re.ok()).as(re.message()).isTrue();
+        Map<String, Object> again = send.list("REQ", true, null, me).stream().filter(x -> re.id().equals(((Number) x.get("id")).longValue())).findFirst().orElseThrow();
+        assertThat(again.get("kind")).isEqualTo("등기우편");
+        assertThat(((Number) again.get("weightG")).intValue()).isEqualTo(260);
+        // 발송 뒤 중량 초과로 반송 → 낸 요금은 남고 면제 안내
+        assertThat(send.send(re.id(), null, "1234567890124", null, desk).ok()).isTrue();
+        assertThat(send.finish(re.id(), "return", "중량 초과", desk).message()).contains("면제");
+        assertThat(TestUsers.mvcAs(ctx, me).perform(get("/mail/send").param("view", "mine").param("status", "RETURNED")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).contains("종류 바꿔 다시 보내기");
         assertThat(MailTrack.url("쿠팡", "123456789")).isNull();
         assertThat(MailTrack.url("한진택배", "<script>")).isNull();
     }
