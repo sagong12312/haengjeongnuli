@@ -8,6 +8,7 @@
   <div><span class="crumb"><a th:href="@{/biz}">업무 지원</a> › 우편·택배</span><h1>우편·택배 수령</h1></div>
   <p class="hint" th:text="'청사로 온 우편물·택배를 받는 직원 앞으로 등록하면 그 직원에게 알림이 갑니다. 착불 요금 등은 받는 사람의 부서에 부과되고, ' + ${managerDept} + '에서 달마다 정산합니다.'">안내</p>
   <div class="form-actions">
+    <a class="btn btn-primary" th:href="@{/mail/send}" th:text="'발송 요청·발송 대장' + (${canSettle} and ${sendWaiting} > 0 ? ' (대기 ' + ${sendWaiting} + ')' : '')">발송</a>
     <a class="btn btn-outline" th:href="@{/mail(view='mine')}">내 우편물</a>
     <a class="btn btn-outline" th:href="@{/mail/charges}">부서별 부과·정산</a>
   </div>
@@ -51,7 +52,8 @@
         <th scope="col">부과</th><th scope="col">상태</th></tr></thead>
       <tbody><tr th:each="m : ${items}">
         <td data-label="받은 때" th:text="${#temporals.format(m['receivedAt'], 'MM-dd HH:mm')}">때</td>
-        <td data-label="종류"><span th:text="${m['kind']}">택배</span><small class="muted" style="display:block" th:text="(${m['carrier']} ?: '') + ' ' + (${m['trackingNo']} ?: '')">업체</small></td>
+        <td data-label="종류"><span th:text="${m['kind']}">택배</span><small class="muted" style="display:block" th:text="(${m['carrier']} ?: '') + ' ' + (${m['trackingNo']} ?: '')">업체</small>
+          <a th:if="${m['trackUrl']}" th:href="${m['trackUrl']}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">배송 조회 ↗</a></td>
         <td class="left" data-label="보낸 곳 → 받는 사람"><span th:text="(${m['sender']} ?: '(보낸 곳 없음)') + ' → ' + ${m['recipientName']}">사람</span>
           <small class="muted" style="display:block" th:text="${m['recipientDept']} ?: ''">부서</small>
           <small th:if="${m['memo']}" style="display:block" th:text="${m['memo']}">메모</small></td>

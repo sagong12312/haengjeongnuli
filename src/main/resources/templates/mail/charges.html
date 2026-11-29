@@ -7,26 +7,30 @@
   <div th:replace="~{fragments/layout :: flash}"></div>
   <div><span class="crumb"><a th:href="@{/mail}">우편·택배</a> › 부과·정산</span>
     <h1 th:text="${ym.year} + '년 ' + ${ym.monthValue} + '월 부서별 부과'">부과</h1></div>
-  <p class="hint" th:text="'착불 요금·대납 우편료·보관료 등은 받는 사람의 부서에 부과됩니다. 정산·면제는 ' + ${managerDept} + ' 직원과 관리자가 합니다.'">안내</p>
+  <p class="hint" th:text="'착불 요금·대납 우편료·보관료 등은 받는 사람의 부서에, 발송 요금은 발송을 요청한 부서에 부과됩니다. 정산·면제는 ' + ${managerDept} + ' 직원과 관리자가 합니다.'">안내</p>
   <div class="form-actions">
     <a class="btn btn-outline btn-sm" th:href="@{/mail/charges(ym=${prev})}">‹ 지난달</a>
     <a class="btn btn-outline btn-sm" th:href="@{/mail/charges}">이번 달</a>
     <a class="btn btn-outline btn-sm" th:href="@{/mail/charges(ym=${next})}">다음 달 ›</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/mail}">받은 우편</a>
+    <a class="btn btn-outline btn-sm" th:href="@{/mail/send}">발송</a>
   </div>
 
   <section class="panel" style="gap:6px;">
-    <h2 th:text="'부과 ' + ${#numbers.formatInteger(data['billed'], 1, 'COMMA')} + '원 · 정산 완료 ' + ${#numbers.formatInteger(data['settled'], 1, 'COMMA')} + '원'">합계</h2>
+    <h2 th:text="'부과 ' + ${#numbers.formatInteger(billedAll, 1, 'COMMA')} + '원 · 정산 완료 ' + ${#numbers.formatInteger(settledAll, 1, 'COMMA')} + '원'">합계</h2>
+    <p class="hint" style="margin:0;" th:text="'받은 우편 부과 ' + ${#numbers.formatInteger(data['billed'], 1, 'COMMA')} + '원 (미정산) · 발송 요금은 아래 부서별 표에 함께 있습니다.'">나눔</p>
   </section>
 
   <section class="panel flush">
     <div class="panel-head"><h2>부서별</h2></div>
-    <p th:if="${#lists.isEmpty(data['byDept'])}" class="hint" style="padding:0 24px 20px;">이 달 부과가 없습니다.</p>
-    <div class="table-wrap" th:unless="${#lists.isEmpty(data['byDept'])}"><table class="list stack">
-      <thead><tr><th scope="col" style="text-align:left">부서</th><th scope="col">건수</th><th scope="col">부과(미정산)</th><th scope="col">정산 완료</th><th scope="col">면제</th><th scope="col">정산</th></tr></thead>
-      <tbody><tr th:each="r : ${data['byDept']}">
+    <p th:if="${#lists.isEmpty(byDept)}" class="hint" style="padding:0 24px 20px;">이 달 부과가 없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(byDept)}"><table class="list stack">
+      <thead><tr><th scope="col" style="text-align:left">부서</th><th scope="col">건수</th><th scope="col">부과(미정산)</th><th scope="col">└ 받은 우편 / 발송</th><th scope="col">정산 완료</th><th scope="col">면제</th><th scope="col">정산</th></tr></thead>
+      <tbody><tr th:each="r : ${byDept}">
         <td class="left" data-label="부서"><a th:href="@{/mail/charges(ym=${ym},dept=${r['dept']})}" th:text="${r['dept']}">부서</a></td>
         <td data-label="건수" th:text="${r['n']}">0</td>
         <td data-label="부과(미정산)" th:text="${#numbers.formatInteger(r['billed'], 1, 'COMMA')} + '원'">0</td>
+        <td data-label="받은 우편 / 발송" th:text="${#numbers.formatInteger(r['recvBilled'], 1, 'COMMA')} + ' / ' + ${#numbers.formatInteger(r['sendBilled'], 1, 'COMMA')} + '원'">0</td>
         <td data-label="정산 완료" th:text="${#numbers.formatInteger(r['settled'], 1, 'COMMA')} + '원'">0</td>
         <td data-label="면제" th:text="${#numbers.formatInteger(r['waived'], 1, 'COMMA')} + '원'">0</td>
         <td data-label="정산"><form th:if="${canSettle and r['billed'] > 0}" th:action="@{/mail/charges/settle}" method="post" style="margin:0;"
@@ -57,6 +61,43 @@
             <label class="sr-only" th:for="'wv' + ${m['id']}">면제 사유</label>
             <input th:id="'wv' + ${m['id']}" name="reason" class="input" required minlength="2" maxlength="200" placeholder="면제 사유" style="height:36px; font-size:14px; width:120px;">
             <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">면제</button></form></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2 th:text="(${dept} != '' ? ${dept} + ' ' : '') + '발송 요금 ' + ${#lists.size(sendData['items'])} + '건'">발송 요금</h2>
+      <a class="more" th:href="@{/mail/send}">발송 대장</a></div>
+    <p th:if="${#lists.isEmpty(sendData['items'])}" class="hint" style="padding:0 24px 20px;">이 달 발송 요금 부과가 없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(sendData['items'])}"><table class="list stack">
+      <thead><tr><th scope="col">보낸 날</th><th scope="col" style="text-align:left">발송</th><th scope="col">요청 부서·사람</th><th scope="col">요금</th><th scope="col">상태</th></tr></thead>
+      <tbody><tr th:each="m : ${sendData['items']}">
+        <td data-label="보낸 날" th:text="${#temporals.format(m['sentAt'], 'MM-dd')}">날</td>
+        <td class="left" data-label="발송" th:text="${m['kind']} + ' ' + ${m['qty']} + '통 → ' + ${m['toName']} + ' ' + (${m['trackingNo']} ?: '')">발송</td>
+        <td data-label="요청 부서·사람" th:text="(${m['reqDept']} ?: '') + ' ' + ${m['reqName']}">사람</td>
+        <td data-label="요금" th:text="${#numbers.formatInteger(m['fee'], 1, 'COMMA')} + '원'">요금</td>
+        <td data-label="상태"><span th:class="'badge ' + (${m['chargeStatus'] == 'BILLED'} ? 'badge-orange' : (${m['chargeStatus'] == 'SETTLED'} ? 'badge-green' : 'badge-gray'))"
+              th:text="${m['chargeStatusLabel']}">부과</span>
+          <small th:if="${m['chargeNote']}" class="muted" style="display:block" th:text="${m['chargeNote']}">사유</small>
+          <form th:if="${canSettle and m['chargeStatus'] == 'BILLED'}" th:action="@{/mail/send/{id}/waive(id=${m['id']})}" method="post"
+                style="display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 0; justify-content:center;">
+            <input type="hidden" name="ym" th:value="${ym}">
+            <label class="sr-only" th:for="'sw' + ${m['id']}">면제 사유</label>
+            <input th:id="'sw' + ${m['id']}" name="reason" class="input" required minlength="2" maxlength="200" placeholder="면제 사유" style="height:36px; font-size:14px; width:120px;">
+            <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">면제</button></form></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush" th:unless="${#lists.isEmpty(sendData['byKind'])}">
+    <div class="panel-head"><h2>이 달 발송 통계 (종류별)</h2></div>
+    <div class="table-wrap"><table class="list stack">
+      <thead><tr><th scope="col" style="text-align:left">종류</th><th scope="col">건수</th><th scope="col">통수</th><th scope="col">요금</th></tr></thead>
+      <tbody><tr th:each="k : ${sendData['byKind']}">
+        <td class="left" data-label="종류" th:text="${k['kind']}">종류</td>
+        <td data-label="건수" th:text="${k['n']}">0</td>
+        <td data-label="통수" th:text="${k['qty']}">0</td>
+        <td data-label="요금" th:text="${#numbers.formatInteger(k['fee'], 1, 'COMMA')} + '원'">0</td>
       </tr></tbody>
     </table></div>
   </section>

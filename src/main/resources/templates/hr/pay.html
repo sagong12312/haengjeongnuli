@@ -49,12 +49,12 @@
       <th:block th:each="p, st : ${positions}">
         <div class="field"><label th:for="'r' + ${st.index}" th:text="${p}">직급</label>
           <input type="hidden" th:name="'pos_' + ${st.index}" th:value="${p}">
-          <input th:id="'r' + ${st.index}" th:name="'rate_' + ${st.index}" type="number" min="0" class="input" th:value="${rates[p]}"></div>
+          <input th:id="'r' + ${st.index}" th:name="'rate_' + ${st.index}" type="number" min="0" class="input" th:value="${rates.get(p)}"></div>
       </th:block>
       <th:block th:each="k : ${rates.keySet()}" th:unless="${positions.contains(k)}">
         <div class="field"><label th:for="'rx' + ${k.hashCode()}" th:text="${k} + ' (직원 없음)'">직급</label>
           <input type="hidden" th:name="'pos_x' + ${k.hashCode()}" th:value="${k}">
-          <input th:id="'rx' + ${k.hashCode()}" th:name="'rate_x' + ${k.hashCode()}" type="number" min="0" class="input" th:value="${rates[k]}"></div>
+          <input th:id="'rx' + ${k.hashCode()}" th:name="'rate_x' + ${k.hashCode()}" type="number" min="0" class="input" th:value="${rates.get(k)}"></div>
       </th:block>
     </div>
     <h3 style="margin:0;">국내 출장 여비 (원)</h3>

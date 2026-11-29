@@ -27,11 +27,13 @@ public class MailController {
     private final MailService mail;
     private final UserService users;
     private final AuditService audit;
+    private final MailSendService send;
 
-    public MailController(MailService mail, UserService users, AuditService audit) {
+    public MailController(MailService mail, UserService users, AuditService audit, MailSendService send) {
         this.mail = mail;
         this.users = users;
         this.audit = audit;
+        this.send = send;
     }
 
     private LoginUser fresh(LoginUser me) {
@@ -65,6 +67,7 @@ public class MailController {
                 .sorted((a, b) -> (a.dept() + a.getUserName()).compareTo(b.dept() + b.getUserName())).toList());
         model.addAttribute("canSettle", mail.canSettle(u));
         model.addAttribute("managerDept", mail.getManagerDept());
+        model.addAttribute("sendWaiting", send.waiting());
         return "mail/list";
     }
 
@@ -104,6 +107,36 @@ public class MailController {
         model.addAttribute("next", m.plusMonths(1));
         model.addAttribute("dept", dept == null ? "" : dept);
         model.addAttribute("data", mail.monthly(m, dept));
+        Map<String, Object> sd = send.monthly(m, dept);
+        model.addAttribute("sendData", sd);
+        // 부서별: 받은 우편 부과 + 발송 요금을 한 줄로
+        Map<String, Map<String, Object>> merged = new java.util.TreeMap<>();
+        long billed = 0;
+        long settled = 0;
+        for (String src : new String[] {"recv", "send"}) {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) ("recv".equals(src) ? mail.monthly(m, dept) : sd).get("byDept");
+            for (Map<String, Object> r : rows) {
+                Map<String, Object> t = merged.computeIfAbsent(String.valueOf(r.get("dept")), k -> {
+                    Map<String, Object> x = new java.util.LinkedHashMap<>();
+                    x.put("dept", k);
+                    for (String f : new String[] {"n", "billed", "settled", "waived", "recvBilled", "sendBilled"}) {
+                        x.put(f, 0L);
+                    }
+                    return x;
+                });
+                for (String f : new String[] {"n", "billed", "settled", "waived"}) {
+                    t.put(f, (Long) t.get(f) + ((Number) r.get(f)).longValue());
+                }
+                String key = "recv".equals(src) ? "recvBilled" : "sendBilled";
+                t.put(key, (Long) t.get(key) + ((Number) r.get("billed")).longValue());
+                billed += ((Number) r.get("billed")).longValue();
+                settled += ((Number) r.get("settled")).longValue();
+            }
+        }
+        model.addAttribute("byDept", new java.util.ArrayList<>(merged.values()));
+        model.addAttribute("billedAll", billed);
+        model.addAttribute("settledAll", settled);
         model.addAttribute("canSettle", mail.canSettle(fresh(me)));
         model.addAttribute("managerDept", mail.getManagerDept());
         return "mail/charges";
@@ -113,7 +146,7 @@ public class MailController {
     public String settle(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String ym, @RequestParam(required = false) String dept,
                          RedirectAttributes ra) {
         YearMonth m = ym(ym);
-        MailService.Result r = mail.settleDept(m, dept, fresh(me));
+        MailSendService.Result r = send.settleDept(m, dept, fresh(me));
         if (r.ok()) {
             audit.record(AuditAction.MAIL, "부과 " + m + " " + dept, "정산");
         }
@@ -143,6 +176,13 @@ public class MailController {
                     r.get("trackingNo"), r.get("sender"), r.get("recipientName"), r.get("recipientDept"), r.get("chargeKind"),
                     r.get("chargeAmount") == null ? null : ((Number) r.get("chargeAmount")).longValue(), r.get("chargeStatusLabel"),
                     r.get("chargeNote"), r.get("settledBy"));
+        }
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> sent = (List<Map<String, Object>>) send.monthly(m, dept).get("items");
+        for (Map<String, Object> r : sent) {
+            csv.row("발송 " + r.get("id"), r.get("sentAt") == null ? "" : r.get("sentAt").toString().replace('T', ' '), r.get("kind"), r.get("carrier"),
+                    r.get("trackingNo"), r.get("reqDept") + " (보냄)", r.get("toName"), r.get("reqDept"), "발송 요금",
+                    r.get("fee") == null ? null : ((Number) r.get("fee")).longValue(), r.get("chargeStatusLabel"), r.get("chargeNote"), r.get("settledBy"));
         }
         return csv.download(m + "_우편택배_부과.csv");
     }

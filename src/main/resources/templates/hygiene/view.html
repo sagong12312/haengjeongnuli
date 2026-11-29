@@ -76,7 +76,7 @@
     <p class="hint" style="margin:0;" th:text="'처분 문서 결재를 마친 뒤 결과를 남깁니다. 영업정지·사용중지는 6개월 이내(' + ${b.lawName} + '), 영업소 폐쇄·허가 취소를 기록하면 대장도 폐업이 됩니다. 처분 근거를 비우면 기본 조항이 들어갑니다.'">안내</p>
     <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));">
       <div class="field"><label for="skind">처분 <span class="req">*</span></label><select id="skind" name="kind" class="select" required>
-        <option th:each="k : ${sanctionKinds}" th:value="${k}" th:text="${k} + (${basisHint[k]} != '' ? ' — ' + ${basisHint[k]} : '')">처분</option></select></div>
+        <option th:each="k : ${sanctionKinds}" th:value="${k}" th:text="${k} + (${basisHint.get(k)} != '' ? ' — ' + ${basisHint.get(k)} : '')">처분</option></select></div>
       <div class="field"><label for="sdec">처분일 <span class="req">*</span></label><input id="sdec" name="decidedOn" type="date" class="input" required th:value="${today}" th:max="${today}"></div>
       <div class="field"><label for="sst">정지 시작일 (정지·사용중지)</label><input id="sst" name="startDate" type="date" class="input"></div>
       <div class="field"><label for="sen">정지 끝나는 날</label><input id="sen" name="endDate" type="date" class="input"></div>

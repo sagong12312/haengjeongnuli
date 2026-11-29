@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>주소 라벨 인쇄</title>
+  <link rel="stylesheet" th:href="@{/css/labels.css}">
+  <link rel="stylesheet" th:href="@{/css/font.css}">
+  <script th:src="@{/js/app.js}" defer></script>
+</head>
+<body>
+  <div class="no-print bar">
+    <b th:text="'주소 라벨 ' + ${#lists.size(items)} + '장'">라벨</b>
+    <span>A4 한 장에 16칸(2줄 × 8칸, 99.1 × 33.9mm 라벨 용지). 인쇄 창에서 여백 '없음', 배율 100%로 인쇄하세요.</span>
+    <button type="button" class="btn" data-print>인쇄</button>
+  </div>
+  <p th:if="${#lists.isEmpty(items)}" class="no-print empty">인쇄할 발송 건이 없습니다. 발송 화면에서 고른 뒤 다시 누르세요.</p>
+  <div class="sheet">
+    <div class="label" th:each="m : ${items}">
+      <div class="from" th:text="'보내는 곳: ' + ${fromName} + (${fromZip} != '' ? ' (' + ${fromZip} + ')' : '') + ' ' + ${fromAddr} + (${fromTel} != '' ? ' ☎ ' + ${fromTel} : '')">보내는 곳</div>
+      <div class="zip" th:text="${m['toZip']} ?: ''">30128</div>
+      <div class="addr" th:text="${m['toAddr']} + (${m['toAddr2']} != null ? ' ' + ${m['toAddr2']} : '')">주소</div>
+      <div class="to"><b th:text="${m['toName']}">받는 분</b> 귀하<span th:if="${m['toTel']}" th:text="' ☎ ' + ${m['toTel']}"></span></div>
+      <div class="meta" th:text="${m['kind']} + (${m['trackingNo']} != null ? ' ' + ${m['trackingNo']} : '') + ' · ' + ${m['id']}">등기</div>
+    </div>
+  </div>
+</body>
+</html>

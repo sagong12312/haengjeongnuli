@@ -35,6 +35,7 @@ app:
     morning-cron: "-"
   mail:
     reminder-cron: "-"
+    send-reminder-cron: "-"
   biz:
     morning-cron: "-"
     purge-cron: "-"

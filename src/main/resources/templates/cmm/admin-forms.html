@@ -31,8 +31,8 @@
         <td th:text="${f.category}">민원</td>
         <td class="left"><b th:text="${f.name}">서식</b><small class="muted" style="display:block" th:text="${f.originalName}">파일</small></td>
         <td class="left"><span th:if="${#lists.isEmpty(f.fieldList)}" class="muted">없음</span>
-          <span th:each="n : ${f.fieldList}" th:class="'badge ' + (${known[n]} ? 'badge-green' : 'badge-gray')" style="margin:2px;" th:text="${n}"
-                th:title="${known[n]} ?: '자동으로 채우지 않는 이름: 직원이 직접 입력'">이름</span></td>
+          <span th:each="n : ${f.fieldList}" th:class="'badge ' + (${known.get(n)} ? 'badge-green' : 'badge-gray')" style="margin:2px;" th:text="${n}"
+                th:title="${known.get(n)} ?: '자동으로 채우지 않는 이름: 직원이 직접 입력'">이름</span></td>
         <td th:text="${f.fillable} ? '됨' : (${f.fillableYn == 'N'} ? '법정 증명서라 안 됨' : '누름틀 없음')">됨</td>
         <td><form th:action="@{/admin/forms/{id}/{a}(id=${f.formId}, a=${f.inUse} ? 'stop' : 'use')}" method="post" style="margin:0;">
           <button type="submit" class="btn btn-plain btn-sm" th:text="${f.inUse} ? '숨기기' : '다시 쓰기'">숨기기</button></form></td>

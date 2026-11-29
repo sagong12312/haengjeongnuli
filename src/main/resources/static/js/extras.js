@@ -266,3 +266,44 @@
   var f = document.querySelector('form[data-auto-post]');
   if (f) setTimeout(function () { f.submit(); }, 300);
 })();
+
+// 우편·택배 발송: 주소록에서 골라 채우기, 종류·통수로 예상 요금 보여 주기
+(function () {
+  var form = document.querySelector('form[data-send-form]');
+  if (!form) return;
+  var book = form.querySelector('[data-address-book]');
+  if (book) {
+    book.addEventListener('change', function () {
+      var o = book.options[book.selectedIndex];
+      if (!o || !o.value && !o.getAttribute('data-name')) return;
+      [['toName', 'data-name'], ['toZip', 'data-zip'], ['toAddr', 'data-addr'], ['toAddr2', 'data-addr2'], ['toTel', 'data-tel']].forEach(function (p) {
+        var el = form.querySelector('[name=' + p[0] + ']');
+        if (el) el.value = o.getAttribute(p[1]) || '';
+      });
+    });
+  }
+  var rates = {};
+  (form.getAttribute('data-rates') || '').split('|').forEach(function (kv) {
+    var i = kv.lastIndexOf('=');
+    if (i > 0) rates[kv.substring(0, i)] = parseInt(kv.substring(i + 1), 10) || 0;
+  });
+  var kind = form.querySelector('[name=kind]');
+  var qty = form.querySelector('[name=qty]');
+  var out = form.querySelector('[data-fee-estimate]');
+  var zip = form.querySelector('[name=toZip]');
+  function show() {
+    if (!out || !kind) return;
+    var n = parseInt((qty && qty.value || '1').replace(/[^0-9]/g, ''), 10) || 1;
+    var r = rates[kind.value] || 0;
+    out.textContent = r > 0 ? '예상 요금: ' + (r * n).toLocaleString('ko-KR') + '원 (' + r.toLocaleString('ko-KR') + '원 × ' + n + '통, 규격 25g 기준 · 부서 부과)'
+      : '이 종류는 요금을 발송할 때 우편 담당이 적습니다.';
+  }
+  if (kind) kind.addEventListener('change', show);
+  if (qty) qty.addEventListener('input', show);
+  if (zip) zip.addEventListener('blur', function () {
+    var d = zip.value.replace(/[^0-9]/g, '');
+    zip.setCustomValidity(d === '' || d.length === 5 ? '' : '우편번호는 숫자 5자리입니다.');
+    if (d.length === 5) zip.value = d;
+  });
+  show();
+})();

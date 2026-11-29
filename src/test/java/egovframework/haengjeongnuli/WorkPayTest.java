@@ -211,6 +211,9 @@ class WorkPayTest {
         String sum = TestUsers.mvcAs(ctx, admin).perform(get("/hr/pay").param("month", ym.toString())).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
         assertThat(sum).contains("시간외").contains("24,690원");
+        // 직급별 단가 칸에 저장된 값이 그대로 보여야 한다 (비어 보이면 저장할 때 지워짐)
+        assertThat(workPay.rates()).isNotEmpty();
+        workPay.rates().forEach((pos, v) -> assertThat(sum).contains("value=\"" + v + "\""));
         me.mvc().perform(get("/hr/pay")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
     }
 

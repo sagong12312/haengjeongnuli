@@ -143,6 +143,7 @@ public class MailService {
         m.put("chargeStatusLabel", CHARGE_STATUS.getOrDefault(String.valueOf(r.get("chargeStatus")), ""));
         LocalDateTime rec = (LocalDateTime) m.get("receivedAt");
         m.put("old", "WAIT".equals(r.get("status")) && rec != null && rec.isBefore(LocalDateTime.now().minusDays(3)));
+        m.put("trackUrl", MailTrack.url((String) r.get("carrier"), (String) r.get("trackingNo")));
         return m;
     }
 
@@ -214,8 +215,12 @@ public class MailService {
         if (dept == null || dept.isBlank()) {
             return Result.fail("부서를 고르세요.");
         }
-        int n = mapper.settleDept(dept, ym.atDay(1).atStartOfDay(), ym.plusMonths(1).atDay(1).atStartOfDay(), LocalDateTime.now(), me.getUserName());
+        int n = settleCount(ym, dept, me);
         return new Result(n > 0, n > 0 ? dept + " " + ym + " 부과 " + n + "건을 정산 완료로 기록했습니다." : "정산할 부과가 없습니다.", null);
+    }
+
+    int settleCount(YearMonth ym, String dept, LoginUser me) {
+        return mapper.settleDept(dept, ym.atDay(1).atStartOfDay(), ym.plusMonths(1).atDay(1).atStartOfDay(), LocalDateTime.now(), me.getUserName());
     }
 
     @Transactional

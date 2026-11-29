@@ -64,6 +64,9 @@ class HwpFormTest {
         HwpFormVO f = forms.list(true).stream().filter(x -> x.getName().equals(name + " 템플릿")).findFirst().orElseThrow();
         HwpFormVO cert = forms.list(true).stream().filter(x -> x.getName().startsWith("기본증명서")).reduce((a, b) -> b).orElseThrow();
         assertThat(f.isFillable()).isTrue();
+        // 자동으로 채우는 이름(업소명)은 초록 표시
+        String adminPage = admin.perform(get("/admin/forms")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(adminPage).containsPattern("badge badge-green\"[^>]*>업소명<");
         assertThat(cert.isFillable()).isFalse();
         assertThat(cert.getCategory()).isEqualTo("증명");
         staff.perform(get("/forms/" + cert.getFormId() + "/fill")).andExpect(status().isNotFound());
