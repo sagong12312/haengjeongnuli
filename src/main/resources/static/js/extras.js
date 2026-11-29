@@ -87,13 +87,13 @@
   var SIZES = ['sm', 'md', 'lg', 'xl'];
   function applySize(s) { SIZES.forEach(function (x) { root.classList.remove('fs-' + x); }); if (s && s !== 'md') root.classList.add('fs-' + s); }
   applySize(get('hjn-font') || 'md');
-  var header = d.querySelector('.site-header .inner');
+  var header = d.querySelector('.site-header .hdr-tools') || d.querySelector('.site-header .inner');
   if (header) {
     var fbox = el('div', 'font-tools no-print');
     var minus = el('button', 'icon-btn', '가−'); minus.type = 'button'; minus.setAttribute('aria-label', '글자 작게');
     var plus = el('button', 'icon-btn', '가+'); plus.type = 'button'; plus.setAttribute('aria-label', '글자 크게');
     fbox.appendChild(minus); fbox.appendChild(plus);
-    header.appendChild(fbox);
+    header.insertBefore(fbox, header.firstChild);
     function step(n) {
       var cur = SIZES.indexOf(get('hjn-font') || 'md');
       var next = SIZES[Math.max(0, Math.min(SIZES.length - 1, cur + n))];

@@ -400,3 +400,63 @@ html.fs-xl .input, html.fs-xl .select, html.fs-xl .textarea { font-size: 22px; }
 .print-only { display: none; }
 @media print { .print-only { display: block; font-size: 12px; color: #000; margin-bottom: 8px; } .no-print, .to-top, .table-tools, .font-tools, .kbd-help { display: none !important; } }
 @media (max-width: 720px) { .font-tools { display: none; } .to-top { bottom: 16px; } }
+
+
+/* ── 머리 영역: 위 줄(로고 · 도구), 아래 줄(주 메뉴 한 줄). 도구 단추는 모두 44px 높이로 맞춘다 ── */
+.site-header { position: relative; }
+.site-header .inner { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "logo tools" "nav nav";
+  align-items: center; gap: 12px 20px; padding: 14px 24px 0; }
+.site-header .logo { grid-area: logo; }
+.site-header .hdr-tools { grid-area: tools; justify-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.site-header .hdr-tools > * { flex: 0 0 auto; }
+.site-header .hdr-tools form { margin: 0; display: flex; }
+.site-header .icon-btn { height: 44px; min-width: 44px; width: auto; padding: 0 12px; font: inherit; font-size: 16px; gap: 6px; text-decoration: none; }
+.site-header .hdr-bell { position: relative; padding: 0; width: 44px; }
+.site-header .hdr-logout { font-weight: 700; }
+.site-header .font-tools { display: flex; gap: 4px; }
+.site-header .font-tools .icon-btn { padding: 0 10px; font-size: 15px; }
+.site-header .session-timer { height: 44px; justify-content: center; padding: 0 10px; }
+.site-header .user-chip { height: 44px; color: #fff; text-decoration: none; padding: 4px 14px 4px 4px; }
+.site-header .user-chip .avatar { width: 36px; height: 36px; flex: 0 0 auto; }
+.site-header .user-chip b { font-size: 16px; line-height: 1.2; white-space: nowrap; }
+.site-header .user-chip small { font-size: 13px; line-height: 1.2; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.site-header .gnb { grid-area: nav; display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 -24px; padding: 0 16px; border-top: 1px solid rgba(255,255,255,0.16);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.site-header .gnb::-webkit-scrollbar { display: none; }
+.site-header .gnb a { position: relative; flex: 0 0 auto; padding: 13px 16px 14px; border-radius: 0; font-size: 18px; line-height: 1.2; }
+.site-header .gnb a:hover { background: rgba(255,255,255,0.08); }
+.site-header .gnb a[aria-current="page"] { background: transparent; color: #fff; font-weight: 800; }
+.site-header .gnb a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; background: #fff; }
+.site-header .gnb a:focus-visible { outline: 3px solid #FFD54F; outline-offset: -3px; }
+@media (max-width: 1100px) {
+  .site-header .user-chip small { display: none; }
+}
+@media (max-width: 720px) {
+  .site-header .inner { grid-template-columns: minmax(0, 1fr); grid-template-areas: "logo" "tools" "nav"; gap: 10px; padding: 12px 16px 0; }
+  .site-header .logo-name { font-size: 24px; }
+  .site-header .logo-sub { font-size: 14px; }
+  .site-header .hdr-tools { justify-self: stretch; justify-content: flex-start; gap: 6px; }
+  .site-header .user-chip { max-width: 100%; }
+  .site-header .user-chip b { overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .site-header .gnb { margin: 0 -16px; padding: 0 8px; }
+  .site-header .gnb a { padding: 13px 12px 14px; font-size: 17px; }
+}
+/* 링크만 늘어선 단추 줄은 왼쪽부터 가지런히 (저장·제출 단추가 있는 줄은 그대로) */
+.form-actions:not(:has(button[type=submit], input[type=submit])) { justify-content: flex-start; }
+/* 중간 폭(태블릿·좁은 창): 내 정보는 동그라미만 → 도구가 한 줄에 들어간다 */
+@media (max-width: 1100px) {
+  .site-header .user-chip { padding: 4px; }
+  .site-header .user-chip > span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* 휴대폰: 도구 단추를 한 줄에 양 끝 맞춤, 글자 크기 단추·화면 색 글자는 숨김 */
+@media (max-width: 720px) {
+  .site-header .font-tools { display: none; }
+  .site-header .hdr-tools { flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
+  .site-header .theme-toggle [data-theme-name] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .site-header .theme-toggle { width: 44px; padding: 0; }
+  .site-header .session-timer { padding: 0 8px; }
+  .site-header .hdr-logout { padding: 0 12px; }
+  /* 링크만 늘어선 단추 줄: 두 칸씩 같은 너비로 */
+  .form-actions:not(:has(button[type=submit], input[type=submit])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-actions:not(:has(button[type=submit], input[type=submit])) > .btn { width: 100%; height: auto; min-height: 52px; word-break: keep-all; font-size: 18px; justify-content: center; text-align: center; white-space: normal; line-height: 1.25; padding-left: 10px; padding-right: 10px; }
+}
