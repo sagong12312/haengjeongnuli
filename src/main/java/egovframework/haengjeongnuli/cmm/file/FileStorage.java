@@ -34,6 +34,26 @@ public class FileStorage {
 
     public int getMaxCount() { return maxCount; }
 
+    /** 기관 설정 (개방형 문서만 첨부) — 없어도 동작 */
+    private egovframework.haengjeongnuli.cmm.org.OrgService org;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOrg(@org.springframework.context.annotation.Lazy egovframework.haengjeongnuli.cmm.org.OrgService org) {
+        this.org = org;
+    }
+
+    /** 닫힌(바이너리) 문서 형식 → 권하는 개방형 형식 */
+    public static final java.util.Map<String, String> CLOSED_FORMATS = java.util.Map.of("hwp", "hwpx", "doc", "docx", "xls", "xlsx", "ppt", "pptx");
+    public static final String OPEN_ONLY_KEY = "file.openFormatOnly";
+
+    public boolean openFormatOnly() {
+        try {
+            return org != null && "Y".equals(org.get(OPEN_ONLY_KEY));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** 형식을 속인 파일을 올리면 점수를 매긴다 (없어도 동작) */
     private egovframework.haengjeongnuli.cmm.security.AbuseGuard abuseGuard;
 
@@ -78,6 +98,10 @@ public class FileStorage {
         }
         if (file.isEmpty()) {
             return "빈 파일은 올릴 수 없습니다: " + name;
+        }
+        if (CLOSED_FORMATS.containsKey(ext) && openFormatOnly()) {
+            return "개방형 문서만 첨부할 수 있습니다: " + name + " — " + ext.toUpperCase(Locale.ROOT) + " 대신 "
+                    + CLOSED_FORMATS.get(ext).toUpperCase(Locale.ROOT) + " 또는 PDF 로 저장해 올리세요 (한글: 파일 > 다른 이름으로 저장 > HWPX).";
         }
         try {
             if (!FileTypeChecker.matches(ext, file::getInputStream)) {

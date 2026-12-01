@@ -64,6 +64,16 @@ public class OrgController {
         return "redirect:/admin/org";
     }
 
+    /** 개방형 문서(HWPX·DOCX·XLSX·PPTX·PDF)만 첨부 — 온나라 문서시스템 개방형 문서 첨부 의무화에 맞춤 */
+    @PostMapping("/admin/org/files")
+    public String openFormat(@RequestParam(defaultValue = "false") boolean openOnly, @AuthenticationPrincipal LoginUser me, RedirectAttributes ra) {
+        org.put(egovframework.haengjeongnuli.cmm.file.FileStorage.OPEN_ONLY_KEY, openOnly ? "Y" : "N", me.getLoginId());
+        audit.record(AuditAction.ORG_UPDATE, "개방형 문서만 첨부", openOnly ? "켬" : "끔");
+        ra.addFlashAttribute("message", openOnly ? "이제 HWP·DOC·XLS·PPT 는 첨부할 수 없고 HWPX·DOCX·XLSX·PPTX·PDF 등 개방형 문서만 첨부합니다."
+                : "HWP·DOC 등 기존 형식도 다시 첨부할 수 있습니다.");
+        return "redirect:/admin/org";
+    }
+
     /** 자동 로그아웃 시간 (다음 요청부터 모든 직원에게 적용) */
     @PostMapping("/admin/org/session")
     public String sessionTimeout(@RequestParam(required = false) String minutes, @AuthenticationPrincipal LoginUser me,

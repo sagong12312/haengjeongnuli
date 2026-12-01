@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('정보시스템 장애 기간')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/admin/users}">시스템 관리</a> › 정보시스템 장애 기간</span><h1>정보시스템 장애 기간</h1></div>
+  <p class="hint">정보시스템 장애로 민원을 처리할 수 없었던 기간은 처리기간에 넣지 않습니다 (민원 처리에 관한 법률 시행령, 2026. 5. 6. 개정).
+    끝난 장애를 등록하면 그동안 처리 중이던 민원의 처리기한이 <b>장애로 잃은 근무시간만큼</b> 자동으로 늦춰지고, 각 민원 처리 이력에 남습니다.
+    처리기한이 두 번 늦춰지지 않도록 겹치는 기간은 등록할 수 없습니다.</p>
+
+  <form class="panel" th:action="@{/admin/civil-outages}" method="post" style="gap:12px;">
+    <h2>장애 등록</h2>
+    <div class="grid-fields">
+      <div class="field"><label for="of">시작 <span class="req">*</span></label><input id="of" name="from" type="datetime-local" class="input" required></div>
+      <div class="field"><label for="ot">끝 <span class="req">*</span></label><input id="ot" name="to" type="datetime-local" class="input" required></div>
+    </div>
+    <div class="field"><label for="oc">장애 내용 <span class="req">*</span></label>
+      <input id="oc" name="cause" class="input" required minlength="2" maxlength="300" placeholder="예: 행정망 전산센터 정전으로 민원 시스템 접속 불가"></div>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary"
+      data-confirm="등록하면 그동안 처리 중이던 민원의 처리기한이 늦춰집니다. 되돌릴 수 없습니다. 등록할까요?">등록하고 처리기한 늦추기</button></div>
+  </form>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2 th:text="'등록한 장애 ' + ${#lists.size(outages)} + '건'">장애</h2></div>
+    <p th:if="${#lists.isEmpty(outages)}" class="hint" style="padding:0 24px 20px;">없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(outages)}"><table class="list stack">
+      <thead><tr><th scope="col">기간</th><th scope="col" style="text-align:left">내용</th><th scope="col">늦춘 민원</th><th scope="col">등록</th></tr></thead>
+      <tbody><tr th:each="o : ${outages}">
+        <td data-label="기간" th:text="${#strings.replace(#strings.substring(o['from'].toString(), 0, 16), 'T', ' ')} + ' ~ ' + ${#strings.replace(#strings.substring(o['to'].toString(), 0, 16), 'T', ' ')}">기간</td>
+        <td class="left" data-label="내용" th:text="${o['cause']}">내용</td>
+        <td data-label="늦춘 민원" th:text="${o['affected']} + '건'">0건</td>
+        <td data-label="등록" th:text="${o['byName']}">등록</td>
+      </tr></tbody>
+    </table></div>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

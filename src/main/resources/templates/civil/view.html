@@ -126,6 +126,77 @@
       <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-outline">배정</button></div>
     </form>
 
+    <!-- 보완요구 (민원처리법 제22조, 시행령 제24조·제25조) -->
+    <section class="panel" style="gap:12px;" th:with="supps=${@civilSupplementService.list(c.complaintId)}, openSupp=${@civilSupplementService.open(c.complaintId)}, nextRound=${#lists.isEmpty(supps) or supps[#lists.size(supps) - 1]['status'] != 'LAPSED' ? 1 : 2}">
+      <h2>보완요구</h2>
+      <p class="hint" style="margin:0;">구비서류가 빠졌거나 고칠 사항이 있으면 기간을 정해 보완을 요구합니다. <b>보완하는 동안은 처리기간에 넣지 않으며</b>, '보완함'을 누르면 그 근무일만큼 처리기한이 늦춰집니다.
+        민원인이 요청하면 보완기간을 다시 정할 수 있고(2회까지), 기간 안에 보완하지 않으면 10일 이내로 다시 요구한 뒤 그래도 안 하면 반려할 수 있습니다.
+        주소 불분명으로 보완요구서가 2회 반송되면 취하한 것으로 보아 종결할 수 있습니다 (시행령 제25조, 2026. 5. 6. 개정).</p>
+      <div class="table-wrap" th:unless="${#lists.isEmpty(supps)}"><table class="list stack">
+        <thead><tr><th scope="col">차수</th><th scope="col">요구일</th><th scope="col" style="text-align:left">보완할 내용</th><th scope="col">기한</th><th scope="col">상태</th></tr></thead>
+        <tbody><tr th:each="s : ${supps}">
+          <td data-label="차수" th:text="${s['round'] == 2} ? '다시 요구' : '보완요구'">보완요구</td>
+          <td data-label="요구일" th:text="${#temporals.format(s['requestedAt'], 'MM-dd')} + ' · ' + ${s['method']}">요구일</td>
+          <td class="left" data-label="보완할 내용" th:text="${s['items']}">내용</td>
+          <td data-label="기한"><span th:text="${s['dueDate']}">기한</span><small th:if="${s['extCount'] > 0}" class="muted" style="display:block" th:text="'민원인 요청 ' + ${s['extCount']} + '회 연장'"></small></td>
+          <td data-label="상태"><span th:class="'badge ' + (${s['status'] == 'WAIT'} ? (${s['overdue']} ? 'badge-red' : 'badge-orange') : (${s['status'] == 'DONE'} ? 'badge-green' : 'badge-gray'))"
+                th:text="${s['statusLabel']} + (${s['overdue']} ? ' (기한 지남)' : '')">상태</span>
+            <small th:if="${s['returnCount'] > 0}" style="display:block; color:var(--red-fg);" th:text="'반송 ' + ${s['returnCount']} + '회'"></small>
+            <small th:if="${s['pausedDays'] != null}" class="muted" style="display:block" th:text="'처리기간에서 뺀 날 ' + ${s['pausedDays']} + '근무일'"></small></td>
+        </tr></tbody>
+      </table></div>
+      <!-- 기다리는 요구가 있을 때: 보완함·연장·반송·기간 지남 -->
+      <div th:if="${openSupp}" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
+        <form th:action="@{/civil/{id}/supplement/{sid}/done(id=${c.complaintId}, sid=${openSupp['id']})}" method="post" style="margin:0;">
+          <button type="submit" class="btn btn-primary btn-sm">보완함 (처리 다시 시작)</button></form>
+        <form th:if="${openSupp['extCount'] < 2}" th:action="@{/civil/{id}/supplement/{sid}/extend(id=${c.complaintId}, sid=${openSupp['id']})}" method="post"
+              style="display:flex; gap:6px; align-items:flex-end; margin:0;">
+          <div class="field" style="margin:0;"><label for="sdue2" style="font-size:15px;">민원인 요청으로 새 기한</label>
+            <input id="sdue2" name="due" type="date" class="input" required style="height:40px;"></div>
+          <button type="submit" class="btn btn-outline btn-sm">기한 다시 정하기</button></form>
+        <form th:action="@{/civil/{id}/supplement/{sid}/returned(id=${c.complaintId}, sid=${openSupp['id']})}" method="post" style="margin:0;"
+              data-confirm="보완요구서가 주소 불분명으로 반송되었나요?">
+          <button type="submit" class="btn btn-outline btn-sm">보완요구서 반송됨</button></form>
+        <form th:if="${openSupp['overdue']}" th:action="@{/civil/{id}/supplement/{sid}/lapse(id=${c.complaintId}, sid=${openSupp['id']})}" method="post" style="margin:0;">
+          <button type="submit" class="btn btn-outline btn-sm">기한까지 보완 안 함</button></form>
+        <form th:if="${openSupp['returnCount'] >= 2}" th:action="@{/civil/{id}/close-returned(id=${c.complaintId})}" method="post" style="margin:0;"
+              data-confirm="보완요구서가 2회 반송되었습니다. 취하한 것으로 보아 이 민원을 종결할까요?">
+          <button type="submit" class="btn btn-primary btn-sm">취하 간주 종결</button></form>
+      </div>
+      <!-- 새 보완요구 -->
+      <form th:unless="${openSupp}" th:action="@{/civil/{id}/supplement(id=${c.complaintId})}" method="post" style="display:flex; flex-direction:column; gap:10px; margin:0;">
+        <div class="grid-fields">
+          <div class="field"><label for="sdue" th:text="${nextRound == 2} ? '다시 보완할 기한 (10일 이내) *' : '보완 기한 *'">보완 기한</label>
+            <input id="sdue" name="due" type="date" class="input" required></div>
+          <div class="field"><label for="smethod">요구 방법</label><select id="smethod" name="method" class="select">
+            <option th:each="m : ${T(egovframework.haengjeongnuli.civil.service.CivilSupplementService).METHODS}" th:value="${m}" th:text="${m}">문서</option></select></div>
+        </div>
+        <div class="field"><label for="sitems">보완할 내용 <span class="req">*</span></label>
+          <textarea id="sitems" name="items" class="textarea" rows="2" required minlength="2" maxlength="1000" placeholder="예: 건축물대장 사본이 빠졌습니다. 대표자 서명이 없습니다."></textarea></div>
+        <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-outline" th:text="${nextRound == 2} ? '다시 보완 요구' : '보완 요구'">보완 요구</button></div>
+      </form>
+      <form th:if="${@civilSupplementService.canSendBack(c.complaintId)}" th:action="@{/civil/{id}/send-back(id=${c.complaintId})}" method="post"
+            style="display:flex; flex-direction:column; gap:8px; margin:0; border-top:1px solid var(--line-2); padding-top:12px;">
+        <div class="field"><label for="sbr">반려 이유 (다시 정한 기간에도 보완하지 않음, 시행령 제25조제1항)</label>
+          <textarea id="sbr" name="reason" class="textarea" rows="2" required minlength="5" maxlength="1300" placeholder="예: 두 차례 보완을 요구했으나 ○○ 서류를 내지 않아 처리할 수 없습니다."></textarea></div>
+        <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-outline" data-confirm="민원문서를 반려하고 처리를 마칠까요?">민원문서 반려</button></div>
+      </form>
+    </section>
+
+    <!-- 직권 보정 (2026. 5. 6. 개정: 사소한 오류는 담당 공무원이 직접 바로잡음) -->
+    <form class="panel" th:action="@{/civil/{id}/correct(id=${c.complaintId})}" method="post" style="gap:10px;">
+      <h2>사소한 오류 직권 보정</h2>
+      <p class="hint" style="margin:0;">이름 오탈자, 주소·연락처 표기 잘못처럼 민원 서류의 <b>사소한 오류</b>는 보완요구 없이 바로잡을 수 있습니다. 고치기 전 값과 사유가 처리 이력에 남습니다.</p>
+      <div class="grid-fields">
+        <div class="field"><label for="cfield">고칠 칸</label><select id="cfield" name="field" class="select">
+          <option th:each="e : ${T(egovframework.haengjeongnuli.civil.service.CivilSupplementService).CORRECTABLE}" th:value="${e.key}" th:text="${e.value}">칸</option></select></div>
+        <div class="field"><label for="cvalue">바른 값</label><input id="cvalue" name="value" class="input" maxlength="500" placeholder="예: 세종특별자치시 한누리대로 2130"></div>
+      </div>
+      <div class="field"><label for="creason">보정 사유 <span class="req">*</span></label>
+        <input id="creason" name="reason" class="input" required minlength="2" maxlength="300" placeholder="예: 도로명주소 번지 오기 (2310 → 2130), 신분증으로 확인"></div>
+      <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-outline">직권 보정</button></div>
+    </form>
+
     <form class="panel" th:action="@{/civil/{id}/complete(id=${c.complaintId})}" method="post" style="gap:14px;">
       <h2>처리 완료</h2>
       <div class="grid-fields">

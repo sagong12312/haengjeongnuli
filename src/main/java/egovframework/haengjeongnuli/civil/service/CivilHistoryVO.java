@@ -21,6 +21,15 @@ public class CivilHistoryVO {
             case "DONE" -> "처리 완료";
             case "ADDENDUM" -> "민원인 추가 의견";
             case "WITHDRAW" -> "민원 취하";
+            case "SUPPLEMENT" -> "보완 요구";
+            case "SUPPLEMENT_EXT" -> "보완기간 연장";
+            case "SUPPLEMENT_RETURN" -> "보완요구서 반송";
+            case "SUPPLEMENT_DONE" -> "보완 완료";
+            case "SUPPLEMENT_LAPSE" -> "보완기간 경과";
+            case "CLOSE_RETURNED" -> "취하 간주 종결";
+            case "SEND_BACK" -> "민원문서 반려";
+            case "CORRECT" -> "직권 보정";
+            case "OUTAGE" -> "장애 기간 제외";
             default -> action;
         };
     }

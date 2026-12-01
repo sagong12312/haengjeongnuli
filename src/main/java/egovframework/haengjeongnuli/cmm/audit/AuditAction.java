@@ -86,6 +86,9 @@ public enum AuditAction {
     CIVIL_EXTEND("민원 처리기간 연장"),
     CIVIL_PROGRESS("민원 진행상황 통지"),
     CIVIL_DONE("민원 처리 완료"),
+    CIVIL_SUPPLEMENT("민원 보완요구·반려"),
+    CIVIL_CORRECT("민원 서류 직권 보정"),
+    CIVIL_OUTAGE("정보시스템 장애 기간 등록"),
 
     APPROVAL_SAVE("기안 임시저장"),
     APPROVAL_SUBMIT("결재 상신"),

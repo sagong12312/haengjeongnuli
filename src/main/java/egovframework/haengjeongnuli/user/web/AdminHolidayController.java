@@ -41,9 +41,13 @@ public class AdminHolidayController {
     }
 
     @PostMapping
-    public String add(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
-                      @RequestParam String name, @AuthenticationPrincipal LoginUser me, RedirectAttributes ra) {
-        String n = name.trim();
+    public String add(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                      @RequestParam(required = false) String name, @AuthenticationPrincipal LoginUser me, RedirectAttributes ra) {
+        if (day == null) {
+            ra.addFlashAttribute("message", "공휴일 날짜를 고르세요.");
+            return "redirect:/admin/holidays";
+        }
+        String n = name == null ? "" : name.trim();
         if (n.isEmpty() || n.length() > 100) {
             ra.addFlashAttribute("message", "공휴일 이름을 1~100자로 입력하세요.");
         } else if (holidayService.addExtra(day, n, me.getLoginId())) {
@@ -56,8 +60,11 @@ public class AdminHolidayController {
     }
 
     @PostMapping("/delete")
-    public String delete(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+    public String delete(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
                          RedirectAttributes ra) {
+        if (day == null) {
+            return "redirect:/admin/holidays";
+        }
         if (holidayService.removeExtra(day)) {
             auditService.record(AuditAction.HOLIDAY_DELETE, day.toString(), null);
             ra.addFlashAttribute("message", day + " 공휴일을 지웠습니다.");

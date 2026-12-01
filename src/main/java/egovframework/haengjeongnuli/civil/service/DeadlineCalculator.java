@@ -114,6 +114,34 @@ public class DeadlineCalculator {
         return deadline(currentDeadline.toLocalDate().plusDays(1), extendDays).atTime(PM_END);
     }
 
+    /** from 과 to 사이의 근무시간(분). 처리기간에 넣지 않는 기간(정보시스템 장애 등)을 셀 때 쓴다 */
+    public long workMinutesBetween(LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null || !to.isAfter(from)) {
+            return 0;
+        }
+        long total = 0;
+        for (LocalDate d = from.toLocalDate(); !d.isAfter(to.toLocalDate()); d = d.plusDays(1)) {
+            if (!isWorkingDay(d)) {
+                continue;
+            }
+            for (LocalTime[] slot : new LocalTime[][] {{AM_START, AM_END}, {PM_START, PM_END}}) {
+                LocalDateTime s = d.atTime(slot[0]);
+                LocalDateTime e = d.atTime(slot[1]);
+                LocalDateTime a = from.isAfter(s) ? from : s;
+                LocalDateTime b = to.isBefore(e) ? to : e;
+                if (b.isAfter(a)) {
+                    total += java.time.Duration.between(a, b).toMinutes();
+                }
+            }
+        }
+        return total;
+    }
+
+    /** 처리기한을 근무시간 minutes 분만큼 늦춘다 */
+    public LocalDateTime postpone(LocalDateTime deadline, long minutes) {
+        return minutes <= 0 ? deadline : addWorkMinutes(deadline, minutes);
+    }
+
     /** 근무시간만 세어 minutes 분 뒤의 시각 */
     LocalDateTime addWorkMinutes(LocalDateTime from, long minutes) {
         LocalDateTime t = from.withSecond(0).withNano(0);
