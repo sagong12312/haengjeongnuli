@@ -256,6 +256,12 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
  "satisfaction":{"score":5,"comment":"…","at":"…"}}
 ```
 
+보완요구를 기다리는 중이면 본인에게만 `supplement`가 붙습니다 (민원처리법 시행령 제24조). 보완 기간·정보시스템 장애 기간을 처리기간에서 빼 처리기한이 늦춰졌으면 `deadlineMoved`가 `true`입니다(본인·공개 상담 모두).
+
+```json
+{"supplement":{"items":"건축물대장 사본이 빠졌습니다","dueDate":"2026-12-10","method":"문서(우편·교부)","again":false},"deadlineMoved":false}
+```
+
 `actionToken`은 **20분** 동안만 쓰며 행정누리 메모리에만 있습니다(다시 켜면 없어짐). 비밀번호를 다시 보내지 않도록 이 값으로만 아래를 요청합니다.
 지나면 `401 token_expired` → 다시 조회하게 안내하세요. `steps`에는 `민원인 추가 의견`·`민원 취하`가 나오고, 본인 조회 때만 `text`(민원인이 쓴 글)가 붙습니다.
 

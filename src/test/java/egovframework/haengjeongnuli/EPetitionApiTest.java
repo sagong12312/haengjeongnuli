@@ -61,6 +61,9 @@ class EPetitionApiTest {
         return UUID.randomUUID().toString().replace("-", "");
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    egovframework.haengjeongnuli.civil.service.CivilSupplementService supplements;
+
     JsonNode call(MockHttpServletRequestBuilder r, int expect) throws Exception {
         MvcResult res = mvc().perform(r).andExpect(status().is(expect)).andReturn();
         return json.readTree(res.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -110,6 +113,20 @@ class EPetitionApiTest {
         assertThat(d.get("title").asText()).isEqualTo(title);
         assertThat(d.get("statusLabel").asText()).isEqualTo("접수");
         assertThat(d.get("steps").get(0).get("step").asText()).isEqualTo("접수");
+        assertThat(d.get("deadlineMoved").asBoolean()).isFalse();
+        assertThat(d.has("supplement")).isFalse();
+        // 보완요구를 하면 본인 조회에 무엇을 언제까지 내야 하는지 나온다
+        long cid = Long.parseLong(receiptNo.substring(5));
+        var sr = supplements.request(cid, "현장 사진을 보내 주세요", java.time.LocalDate.now().plusDays(5), "전자문서", TestUsers.admin());
+        assertThat(sr.ok()).as(sr.message()).isTrue();
+        d = call(signed("POST", "/api/epetition/v1/complaints/lookup", look.formatted("abc12345"), nonce()), 200).get("data");
+        assertThat(d.get("supplement").get("items").asText()).isEqualTo("현장 사진을 보내 주세요");
+        assertThat(d.get("supplement").get("again").asBoolean()).isFalse();
+        assertThat(d.get("steps").toString()).contains("보완 요구");
+        long sid = ((Number) supplements.open(cid).get("id")).longValue();
+        assertThat(supplements.done(cid, sid, TestUsers.admin()).ok()).isTrue();
+        d = call(signed("POST", "/api/epetition/v1/complaints/lookup", look.formatted("abc12345"), nonce()), 200).get("data");
+        assertThat(d.has("supplement")).isFalse();
 
         // 처리 완료 → 결과가 보이고, 게시하면 공개 상담 목록에 이름을 가려 나온다
         long id = process.get(Long.parseLong(receiptNo.substring(5))) != null ? Long.parseLong(receiptNo.substring(5)) : -1;

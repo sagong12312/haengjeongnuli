@@ -408,6 +408,14 @@ public class EPetitionService {
         return mapper.flags(id);
     }
 
+    /** 보완요구 안내 (없어도 동작) */
+    private egovframework.haengjeongnuli.civil.service.CivilSupplementService supplements;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSupplements(egovframework.haengjeongnuli.civil.service.CivilSupplementService supplements) {
+        this.supplements = supplements;
+    }
+
     Map<String, Object> detail(CivilComplaintVO c, boolean owner) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("receiptNo", c.getReceiptNo());
@@ -423,11 +431,15 @@ public class EPetitionService {
         out.put("deadlineAt", time(c.getDeadlineAt()));
         out.put("dept", c.getDept());
         List<Map<String, Object>> steps = new ArrayList<>();
+        boolean moved = false;
         Map<String, Object> first = new LinkedHashMap<>();
         first.put("step", "접수");
         first.put("at", time(c.getReceivedAt()));
         steps.add(first);
         for (CivilHistoryVO h : process.history(c.getComplaintId())) {
+            if ("SUPPLEMENT_DONE".equals(h.getAction()) || "OUTAGE".equals(h.getAction())) {
+                moved = true;
+            }
             Map<String, Object> s = new LinkedHashMap<>();
             s.put("step", h.getActionLabel());
             s.put("at", time(h.getActedAt()));
@@ -437,6 +449,20 @@ public class EPetitionService {
             steps.add(s); // 담당 직원 이름·내부 메모는 보내지 않는다
         }
         out.put("steps", steps);
+        // 보완 기간·정보시스템 장애 기간을 처리기간에서 빼 처리기한이 늦춰졌는지
+        out.put("deadlineMoved", moved);
+        // 본인에게만: 지금 기다리는 보완요구 (무엇을 언제까지)
+        if (owner && supplements != null && c.getStatus() != CivilStatus.DONE) {
+            Map<String, Object> open = supplements.open(c.getComplaintId());
+            if (open != null) {
+                Map<String, Object> sp = new LinkedHashMap<>();
+                sp.put("items", open.get("items"));
+                sp.put("dueDate", String.valueOf(open.get("dueDate")));
+                sp.put("method", open.get("method"));
+                sp.put("again", ((Number) open.get("round")).intValue() >= 2);
+                out.put("supplement", sp);
+            }
+        }
         if (c.getStatus() == CivilStatus.DONE) {
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("type", resultLabel(c.getResultType()));
