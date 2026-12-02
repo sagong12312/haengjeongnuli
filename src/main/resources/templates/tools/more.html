@@ -95,6 +95,55 @@
   </div>
 
   <div class="card-grid" style="margin-top:14px;">
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="korMoney">
+      <h2>금액 한글 표기 (일금 ○○원정)</h2>
+      <div class="field"><label for="kma">금액</label><input id="kma" name="a" class="input" data-money required th:value="${tool == 'korMoney'} ? ${pa} : ''"></div>
+      <button type="submit" class="btn btn-outline">바꾸기</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="vat">
+      <h2>부가가치세 (10%)</h2>
+      <div class="field"><label for="vta">금액</label><input id="vta" name="a" class="input" data-money required th:value="${tool == 'vat'} ? ${pa} : ''"></div>
+      <div class="field"><label for="vth">적은 금액이</label><select id="vth" name="how" class="select"><option value="total">합계(부가세 포함)</option><option value="supply">공급가액</option></select></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="withhold">
+      <h2>원천징수 (강사료·자문료)</h2>
+      <div class="field"><label for="wha">지급액</label><input id="wha" name="a" class="input" data-money required th:value="${tool == 'withhold'} ? ${pa} : ''"></div>
+      <div class="field"><label for="whh">소득 구분</label><select id="whh" name="how" class="select"><option value="biz">사업소득 3.3%</option><option value="other">기타소득 8.8% (필요경비 60%)</option></select></div>
+      <p class="hint" style="margin:0;">기타소득 과세최저한(건별) 등 예외는 국세청 안내를 확인하세요.</p>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="deposit">
+      <h2>계약·입찰·하자 보증금</h2>
+      <div class="field"><label for="dpa">계약(입찰)금액</label><input id="dpa" name="a" class="input" data-money required th:value="${tool == 'deposit'} ? ${pa} : ''"></div>
+      <div class="field"><label for="dpb">비율(%)</label><input id="dpb" name="b" class="input" inputmode="decimal" required placeholder="예: 10 (계약보증금) · 5 (입찰보증금) · 2~5 (하자보수)" th:value="${tool == 'deposit'} ? ${pb} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="workdays">
+      <h2>기간 안 근무일 수</h2>
+      <div class="field"><label for="wd1">시작일</label><input id="wd1" name="d1" type="date" class="input" required th:value="${tool == 'workdays'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="wd2">끝날</label><input id="wd2" name="d2" type="date" class="input" required th:value="${tool == 'workdays'} ? ${pd2} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="addWorkdays">
+      <h2>근무일 N일 뒤</h2>
+      <div class="field"><label for="aw1">시작일</label><input id="aw1" name="d1" type="date" class="input" required th:value="${tool == 'addWorkdays'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="awa">근무일 수</label><input id="awa" name="a" class="input" inputmode="numeric" required th:value="${tool == 'addWorkdays'} ? ${pa} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="age">
+      <h2>만 나이</h2>
+      <div class="field"><label for="ag1">생년월일</label><input id="ag1" name="d1" type="date" class="input" required th:value="${tool == 'age'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="ag2">기준일 (비우면 오늘)</label><input id="ag2" name="d2" type="date" class="input" th:value="${tool == 'age'} ? ${pd2} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="retire">
+      <h2>정년 퇴직일</h2>
+      <div class="field"><label for="rt1">생년월일</label><input id="rt1" name="d1" type="date" class="input" required th:value="${tool == 'retire'} ? ${pd1} : ''"></div>
+      <div class="field"><label for="rta">정년(세)</label><input id="rta" name="a" class="input" inputmode="numeric" placeholder="60" th:value="${tool == 'retire'} ? ${pa} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="childcare">
+      <h2>육아시간 쓸 수 있는 날</h2>
+      <div class="field"><label for="cc1">자녀 생년월일</label><input id="cc1" name="d1" type="date" class="input" required th:value="${tool == 'childcare'} ? ${pd1} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
+    <form class="panel" th:action="@{/tools/more}" method="get" style="gap:8px;"><input type="hidden" name="tool" value="parental">
+      <h2>남은 육아휴직</h2>
+      <div class="field"><label for="pla">이 자녀로 쓴 일수</label><input id="pla" name="a" class="input" inputmode="numeric" required th:value="${tool == 'parental'} ? ${pa} : ''"></div>
+      <div class="field"><label for="pl1">다시 시작할 날 (선택)</label><input id="pl1" name="d1" type="date" class="input" th:value="${tool == 'parental'} ? ${pd1} : ''"></div>
+      <button type="submit" class="btn btn-outline">계산</button></form>
     <form class="panel" th:action="@{/tools/more}" method="post" style="gap:8px;"><input type="hidden" name="tool" value="stats">
       <h2>합계·평균</h2>
       <div class="field"><label for="sta">숫자 목록 (엑셀 열을 그대로 붙여 넣기)</label><textarea id="sta" name="text" class="textarea" rows="5" th:text="${tool == 'stats'} ? ${text} : ''"></textarea></div>

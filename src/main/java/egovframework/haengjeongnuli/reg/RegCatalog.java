@@ -187,6 +187,7 @@ public final class RegCatalog {
                 .f("name|자치법규|T|rt").f("from|예고 시작|D|l").f("to|예고 끝|D|ld").f("opinions|제출 의견 수|N|l").f("memo|반영 결과|L|")
                 .st("준비,예고 중,의회 제출,공포*");
         MoreRegisters.load();
+        ExtraRegisters.load();
     }
 
     private RegCatalog() {}

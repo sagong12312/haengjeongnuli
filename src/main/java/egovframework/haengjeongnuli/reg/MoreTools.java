@@ -251,4 +251,82 @@ public final class MoreTools {
         out.sort((x, y) -> ((LocalDate) x.get("date")).compareTo((LocalDate) y.get("date")));
         return out;
     }
+
+    /* ------------------------------------------------------------ 2차 추가 (10종) */
+
+    /** 만 나이 */
+    public static int age(LocalDate birth, LocalDate on) {
+        return java.time.Period.between(birth, on).getYears();
+    }
+
+    /** 정년 퇴직일: 정년(기본 60세)이 되는 날이 1~6월이면 6월 30일, 7~12월이면 12월 31일 (지방공무원법 제66조의2) */
+    public static LocalDate retireDate(LocalDate birth, int retireAge) {
+        LocalDate reach = birth.plusYears(retireAge);
+        return reach.getMonthValue() <= 6 ? LocalDate.of(reach.getYear(), 6, 30) : LocalDate.of(reach.getYear(), 12, 31);
+    }
+
+    /** 부가가치세 (10%): 합계 → 공급가액·세액, 또는 공급가액 → 세액·합계 */
+    public static Map<String, Long> vat(long amount, boolean fromTotal) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        long supply = fromTotal ? Math.round(amount / 1.1) : amount;
+        long tax = fromTotal ? amount - supply : Math.round(amount * 0.1);
+        m.put("supply", supply);
+        m.put("tax", tax);
+        m.put("total", supply + tax);
+        return m;
+    }
+
+    /** 원천징수: 사업소득 3.3%(소득세 3% + 지방소득세 0.3%), 기타소득(필요경비 60%) 8.8%. 원 단위 미만 버림, 소득세 1,000원 이하는 징수하지 않는 기타소득 과세최저한은 따로 확인 */
+    public static Map<String, Long> withholding(long gross, String kind) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        long income;
+        if ("other".equals(kind)) {
+            income = (long) Math.floor(gross * 0.4 * 0.2 / 10) * 10; // 기타소득: (지급액 - 필요경비 60%) × 20%
+        } else {
+            income = (long) Math.floor(gross * 0.03 / 10) * 10;
+        }
+        long local = (long) Math.floor(income * 0.1 / 10) * 10;
+        m.put("income", income);
+        m.put("local", local);
+        m.put("net", gross - income - local);
+        return m;
+    }
+
+    /** 보증금: 계약금액 × 비율(%) */
+    public static long deposit(long amount, BigDecimal percent) {
+        return BigDecimal.valueOf(amount).multiply(percent).divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.DOWN).longValue();
+    }
+
+    private static final String[] NUM = {"", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"};
+    private static final String[] SMALL = {"", "십", "백", "천"};
+    private static final String[] BIG = {"", "만", "억", "조", "경"};
+
+    /** 금액을 한글로 (공문서: 일금 일백이십만원정) */
+    public static String koreanMoney(long amount) {
+        if (amount == 0) {
+            return "영";
+        }
+        if (amount < 0) {
+            return "마이너스 " + koreanMoney(-amount);
+        }
+        StringBuilder sb = new StringBuilder();
+        int group = 0;
+        long n = amount;
+        while (n > 0) {
+            int part = (int) (n % 10000);
+            if (part > 0) {
+                StringBuilder g = new StringBuilder();
+                for (int i = 3; i >= 0; i--) {
+                    int dgt = part / (int) Math.pow(10, i) % 10;
+                    if (dgt > 0) {
+                        g.append(NUM[dgt]).append(SMALL[i]);
+                    }
+                }
+                sb.insert(0, g + BIG[group]);
+            }
+            n /= 10000;
+            group++;
+        }
+        return sb.toString();
+    }
 }
