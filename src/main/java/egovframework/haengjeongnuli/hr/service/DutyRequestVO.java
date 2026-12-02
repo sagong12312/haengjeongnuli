@@ -58,6 +58,9 @@ public class DutyRequestVO {
 
     /** 화면에 보여 줄 기간 */
     public String getPeriodText() {
+        if (kind == DutyKind.CHILDCARE) {
+            return startDate + " " + startTime + "~" + endTime + " (" + fmt(hours) + "시간)";
+        }
         if (kind == DutyKind.OVERTIME) {
             boolean nextDay = startTime != null && endTime != null && endTime.compareTo(startTime) < 0;
             return startDate + " " + startTime + "~" + (nextDay ? "다음 날 " : "") + endTime + " (" + fmt(hours) + "시간)";

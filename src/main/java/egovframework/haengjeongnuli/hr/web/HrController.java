@@ -18,6 +18,10 @@ import egovframework.haengjeongnuli.hr.service.AttendanceVO;
 @Controller
 public class HrController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.hr.service.HrLeaveService hrLeave;
+
+
     private final AttendanceService attendanceService;
     @org.springframework.beans.factory.annotation.Autowired
     private egovframework.haengjeongnuli.hr.service.WorkPayService workPay;
@@ -100,6 +104,8 @@ public class HrController {
         model.addAttribute("otDailyCap", workPay.dailyCap());
         model.addAttribute("otMonthlyCap", workPay.monthlyCap());
         model.addAttribute("otOrdered", workPay.orderedHoursOf(me.getLoginId(), YearMonth.now()));
+        model.addAttribute("substitute", dutyService.substitute(profile));
+        model.addAttribute("children", hrLeave.children(profile));
         return "hr/duty-form";
     }
 

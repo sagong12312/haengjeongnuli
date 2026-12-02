@@ -89,6 +89,7 @@ public enum AuditAction {
     CIVIL_SUPPLEMENT("민원 보완요구·반려"),
     CIVIL_CORRECT("민원 서류 직권 보정"),
     CIVIL_OUTAGE("정보시스템 장애 기간 등록"),
+    HR_ABSENCE("휴직·복직"),
 
     APPROVAL_SAVE("기안 임시저장"),
     APPROVAL_SUBMIT("결재 상신"),

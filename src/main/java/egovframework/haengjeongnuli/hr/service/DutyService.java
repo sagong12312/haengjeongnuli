@@ -76,6 +76,33 @@ public class DutyService {
         return n;
     }
 
+    /** 자녀 확인 (육아시간) — 없어도 동작 */
+    private HrLeaveService hrLeave;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHrLeave(HrLeaveService hrLeave) {
+        this.hrLeave = hrLeave;
+    }
+
+    /** 대체휴무가 생기는 시간외근무 시간 (정규 근무시간 외 8시간 이상) */
+    public static final double SUBSTITUTE_HOURS = 8;
+    /** 육아시간 하루 최대 (분) */
+    public static final int CHILDCARE_MAX_MINUTES = 120;
+
+    public record Substitute(List<java.util.Map<String, Object>> earned, double used, double remaining) {}
+
+    /** 대체휴무: 생긴 날(승인된 8시간 이상 시간외근무 1건당 1일) - 쓴 날(결재 중 포함) */
+    public Substitute substitute(LoginUser me) {
+        List<java.util.Map<String, Object>> earned = mapper.substituteEarned(me.getLoginId());
+        double used = nz(mapper.sumDaysAll(me.getLoginId(), DutyKind.SUBSTITUTE.name()));
+        return new Substitute(earned, used, Math.max(0, earned.size() - used));
+    }
+
+    /** 이 자녀로 육아시간을 쓴 날 수 */
+    public int childcareDays(LoginUser me, String childLabel) {
+        return childLabel == null ? 0 : mapper.childcareDays(me.getLoginId(), childLabel);
+    }
+
     @Transactional
     public Result apply(DutyKind kind, LocalDate start, LocalDate end, String halfDay, String startTime, String endTime,
                         String destination, String reason, String approverId, LoginUser me) throws IOException {
@@ -138,6 +165,13 @@ public class DutyService {
                     return fail(String.format("남은 연가(%s일, 결재 중 포함)를 넘습니다.", fmt(s.remaining())));
                 }
             }
+            if (kind == DutyKind.SUBSTITUTE) {
+                Substitute sub = substitute(me);
+                if (days > sub.remaining()) {
+                    return fail(String.format("남은 대체휴무(%s일)를 넘습니다. 대체휴무는 휴일·정규 근무시간 외에 %s시간 이상 근무해 인사 담당이 부여한 날만큼 생깁니다.",
+                            fmt(sub.remaining()), fmt(SUBSTITUTE_HOURS)));
+                }
+            }
             if (kind == DutyKind.SICK && sickUsed(me, year) + days > LeavePolicy.SICK_LIMIT_DAYS) {
                 return fail("병가는 연 60일 범위에서 허가할 수 있습니다 (지방공무원 복무규정 제7조의5).");
             }
@@ -172,6 +206,51 @@ public class DutyService {
             v.setLodgingNights(nights);
             v.setLodgingRegion(nights > 0 ? region.name() : null);
             v.setEstAmount(est.total());
+        } else if (kind == DutyKind.CHILDCARE) {
+            if (hrLeave == null) {
+                return fail("육아시간을 신청할 수 없습니다.");
+            }
+            Long cid;
+            try {
+                cid = destination == null || destination.isBlank() ? null : Long.valueOf(destination.trim());
+            } catch (NumberFormatException e) {
+                cid = null;
+            }
+            java.util.Map<String, Object> child = hrLeave.child(me, cid);
+            if (child == null) {
+                return fail("육아시간을 쓸 자녀를 고르세요 (먼저 '자녀 등록'에서 등록).");
+            }
+            if (start.isAfter((LocalDate) child.get("childcareUntil"))) {
+                return fail("육아시간은 8세 이하 또는 초등학교 2학년 이하 자녀에게 쓸 수 있습니다 (" + child.get("name") + ": " + child.get("childcareUntil") + "까지).");
+            }
+            LocalTime from;
+            LocalTime to;
+            try {
+                from = LocalTime.parse(startTime);
+                to = LocalTime.parse(endTime);
+            } catch (DateTimeParseException | NullPointerException e) {
+                return fail("시작·끝 시각을 입력하세요.");
+            }
+            long mins = ChronoUnit.MINUTES.between(from, to);
+            if (mins <= 0) {
+                return fail("끝 시각이 시작보다 뒤여야 합니다.");
+            }
+            if (mins > CHILDCARE_MAX_MINUTES) {
+                return fail("육아시간은 하루 최대 2시간입니다.");
+            }
+            if (workingDays(start, start) == 0) {
+                return fail("육아시간은 근무일에만 씁니다.");
+            }
+            if (start.isBefore(LocalDate.now().minusDays(7))) {
+                return fail("지난 날짜는 7일 안에만 신청할 수 있습니다.");
+            }
+            if (mapper.countOverlap(me.getLoginId(), start, start, false) > 0) {
+                return fail("그날 이미 휴가·출장·육아시간을 신청했습니다.");
+            }
+            v.setStartTime(from.toString());
+            v.setEndTime(to.toString());
+            v.setHours(Math.round(mins / 6.0) / 10.0);
+            v.setDestination((String) child.get("label"));
         } else {
             LocalTime from;
             LocalTime to;
@@ -222,12 +301,13 @@ public class DutyService {
         f.setBody("1. 신청자: " + me.getUserName() + " " + me.position() + " (" + me.dept() + ")\n"
                 + "2. 종류: " + kind.getLabel() + "\n"
                 + "3. 기간: " + v.getPeriodText() + "\n"
-                + (v.getDestination() != null ? "4. 출장지: " + v.getDestination() + " (" + v.getTripAreaLabel() + ")\n"
+                + (kind == DutyKind.CHILDCARE ? "4. 자녀: " + v.getDestination() + " (하루 최대 2시간, 2시간 미만도 하루 사용으로 셈)\n5. 사유: " + r : "")
+                + (kind == DutyKind.CHILDCARE ? "" : (v.getDestination() != null ? "4. 출장지: " + v.getDestination() + " (" + v.getTripAreaLabel() + ")\n"
                         + "5. 어림 여비: " + String.format("%,d원", v.getEstAmount()) + " — "
                         + workPay.estimateTrip("IN".equals(v.getTripArea()) ? TripExpenseCalculator.Area.IN : TripExpenseCalculator.Area.OUT,
                                 start, end, v.getTripHours() == null ? 0 : v.getTripHours(), "Y".equals(v.getOfficialCar()),
                                 v.getLodgingNights() == null ? 0 : v.getLodgingNights(), WorkPayService.region(v.getLodgingRegion())).detail()
-                        + "\n6. 사유: " : "4. 사유: ") + r);
+                        + "\n6. 사유: " : "4. 사유: ") + r));
         f.setFinalApprover(approverId);
         Map<String, String> errors = approvalService.validate(f, true, me, null);
         if (!errors.isEmpty()) {

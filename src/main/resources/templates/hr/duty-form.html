@@ -16,6 +16,23 @@
        th:attr="aria-current=${k == kind} ? 'page' : null">연가</a>
   </nav>
 
+  <div class="stat-grid" th:if="${kind.name() == 'SUBSTITUTE'}">
+    <div class="stat"><small>생긴 대체휴무</small><strong th:text="${#lists.size(substitute.earned())} + '일'">0일</strong></div>
+    <div class="stat"><small>쓴 날 (결재 중 포함)</small><strong th:text="${T(egovframework.haengjeongnuli.hr.service.DutyService).fmt(substitute.used())} + '일'">0일</strong></div>
+    <div class="stat"><small>남은 날</small><strong th:text="${T(egovframework.haengjeongnuli.hr.service.DutyService).fmt(substitute.remaining())} + '일'">0일</strong></div>
+  </div>
+  <section class="panel" th:if="${kind.name() == 'SUBSTITUTE'}" style="gap:6px;">
+    <h2 style="margin:0;">대체휴무가 생긴 근무</h2>
+    <p th:if="${#lists.isEmpty(substitute.earned())}" class="hint" style="margin:0;">아직 없습니다. 휴일이나 정규 근무시간 외에 8시간 이상 근무하면 인사 담당이 하루씩 부여합니다.</p>
+    <ul th:unless="${#lists.isEmpty(substitute.earned())}" style="margin:0; padding-left:20px;">
+      <li th:each="e : ${substitute.earned()}" th:text="${e['day']} + ' ' + ${e['hours']} + '시간 근무 · ' + ${e['reason']}">근무</li></ul>
+  </section>
+  <section class="panel" th:if="${kind.name() == 'CHILDCARE'}" style="gap:6px;">
+    <h2 style="margin:0;">육아시간 대상 자녀</h2>
+    <p th:if="${#lists.isEmpty(children)}" class="hint" style="margin:0;">등록한 자녀가 없습니다. <a th:href="@{/hr/absence}">자녀 등록</a>을 먼저 하세요.</p>
+    <ul th:unless="${#lists.isEmpty(children)}" style="margin:0; padding-left:20px;">
+      <li th:each="c : ${children}" th:text="${c['name']} + ' (' + ${c['birth']} + ') — ' + (${c['childcareOk']} ? ${c['childcareUntil']} + '까지 쓸 수 있음' : '대상 아님 (' + ${c['childcareUntil']} + '까지였음)')">자녀</li></ul>
+  </section>
   <div class="stat-grid" th:if="${kind.name() == 'ANNUAL' or kind.name() == 'SICK'}">
     <th:block th:if="${kind.name() == 'ANNUAL'}">
       <div class="stat"><small>올해 연가</small><strong th:text="(${leave.granted()} ?: '—') + '일'">0일</strong></div>
@@ -31,15 +48,22 @@
   <form class="panel" th:action="@{/hr/duty}" method="post" style="gap:18px;">
     <input type="hidden" name="kind" th:value="${kind}">
     <div class="grid-fields">
-      <div class="field"><label for="dstart" th:text="${kind.name() == 'OVERTIME'} ? '근무일' : '시작일'">시작일</label>
+      <div class="field"><label for="dstart" th:text="${kind.name() == 'OVERTIME'} ? '근무일' : (${kind.name() == 'CHILDCARE'} ? '날짜' : '시작일')">시작일</label>
         <input id="dstart" name="start" type="date" class="input" required th:value="${today}"></div>
-      <div class="field" th:if="${kind.name() != 'OVERTIME'}"><label for="dend">종료일</label>
+      <div class="field" th:if="${kind.name() != 'OVERTIME' and kind.name() != 'CHILDCARE'}"><label for="dend">종료일</label>
         <input id="dend" name="end" type="date" class="input" th:value="${today}"></div>
       <div class="field" th:if="${kind.leave}"><label for="dhalf">반일</label>
         <select id="dhalf" name="halfDay" class="select"><option value="">하루 전체</option><option value="AM">오전 (반일)</option><option value="PM">오후 (반일)</option></select></div>
       <th:block th:if="${kind.name() == 'OVERTIME'}">
         <div class="field"><label for="dfrom">시작 시각</label><input id="dfrom" name="startTime" type="time" class="input" value="18:00" required></div>
         <div class="field"><label for="dto">끝 시각</label><input id="dto" name="endTime" type="time" class="input" value="20:00" required></div>
+      </th:block>
+      <th:block th:if="${kind.name() == 'CHILDCARE'}">
+        <div class="field"><label for="dchild">자녀 <span class="req">*</span></label>
+          <select id="dchild" name="destination" class="select" required><option value="">선택</option>
+            <option th:each="c : ${children}" th:if="${c['childcareOk']}" th:value="${c['id']}" th:text="${c['label']}">자녀</option></select></div>
+        <div class="field"><label for="cfrom">시작 시각</label><input id="cfrom" name="startTime" type="time" class="input" value="16:00" required></div>
+        <div class="field"><label for="cto">끝 시각 (2시간 이내)</label><input id="cto" name="endTime" type="time" class="input" value="18:00" required></div>
       </th:block>
       <div class="field" th:if="${kind.name() == 'TRIP'}"><label for="ddest">출장지 <span class="req">*</span></label>
         <input id="ddest" name="destination" class="input" maxlength="200" required placeholder="예: 세종 정부청사"></div>
@@ -77,6 +101,8 @@
       <span th:case="'SICK'">병가는 연 60일 범위이며, 연 6일을 넘으면 의사의 진단서를 첨부해야 합니다(지방공무원 복무규정 제7조의5). 진단서는 결재 문서에서 첨부하세요.</span>
       <span th:case="'OVERTIME'" th:text="'이달 명령(결재 중 포함) ' + ${T(egovframework.haengjeongnuli.hr.service.DutyService).fmt(otOrdered)} + '시간, 남은 시간 ' + ${T(egovframework.haengjeongnuli.hr.service.DutyService).fmt(otMonthlyCap - otOrdered)} + '시간. 끝 시각이 시작보다 이르면 자정을 넘겨 다음 날 끝나는 것으로 봅니다. 시간외근무 명령은 하루 ' + ${otDailyCap} + '시간, 한 달 ' + ${otMonthlyCap} + '시간을 넘을 수 없습니다. 승인된 명령 시간 안에서 실제 출퇴근 기록으로 인정 시간을 계산합니다 (평일은 1시간 공제, 1시간 미만은 인정하지 않음).'">안내</span>
       <span th:case="'TRIP'">승인되면 출장을 다녀와서 <a th:href="@{/hr/trips}">출장 복명·정산</a>에서 결과를 적고 운임·숙박비로 여비를 정산합니다.</span>
+      <span th:case="'SUBSTITUTE'">대체휴무는 휴일·정규 근무시간 외에 8시간 이상 근무해 인사 담당이 부여한 날만큼 생기며, 남은 날 안에서 씁니다 (인사혁신처 복무 예규).</span>
+      <span th:case="'CHILDCARE'">8세 이하 또는 초등학교 2학년 이하 자녀를 돌보려고 36개월 범위에서 하루 최대 2시간 씁니다. 2시간 미만을 써도 하루를 쓴 것으로 셉니다. 출근 쪽이면 그만큼 늦게 와도, 퇴근 쪽이면 일찍 가도 지각·조퇴로 보지 않습니다.</span>
       <span th:case="'OFFICIAL'">공가는 병역 소집, 투표, 건강검진, 헌혈 등 복무규정 제7조의6의 사유에 해당할 때 신청합니다.</span>
       <span th:case="*">신청하면 전자결재로 올라가고, 결재 결과가 신청 결과가 됩니다.</span>
     </p>

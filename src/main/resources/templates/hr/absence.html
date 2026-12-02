@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('자녀 등록·휴직')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('hr')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/hr}">인사</a> › 자녀 등록·휴직</span><h1>자녀 등록·휴직·복직</h1></div>
+  <p class="hint">자녀를 등록해 두면 <b>육아시간</b>(8세·초2 이하, 하루 최대 2시간)과 <b>육아휴직</b>(자녀 1명당 3년 이내) 대상인지 자동으로 확인합니다.
+    휴직은 인사 담당이 승인하고, 휴직이 끝나면 복직 처리합니다.</p>
+
+  <section class="panel" style="gap:10px;">
+    <h2>자녀</h2>
+    <p th:if="${#lists.isEmpty(children)}" class="hint" style="margin:0;">등록한 자녀가 없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(children)}"><table class="list stack">
+      <thead><tr><th scope="col">이름</th><th scope="col">생년월일</th><th scope="col">육아시간</th><th scope="col">관리</th></tr></thead>
+      <tbody><tr th:each="c : ${children}">
+        <td data-label="이름" th:text="${c['name']}">이름</td>
+        <td data-label="생년월일" th:text="${c['birth']}">생일</td>
+        <td data-label="육아시간" th:text="${c['childcareOk']} ? ${c['childcareUntil']} + '까지' : '대상 아님'">까지</td>
+        <td data-label="관리"><form th:action="@{/hr/children/{id}/delete(id=${c['id']})}" method="post" style="margin:0;" data-confirm="자녀 정보를 지울까요?">
+          <button type="submit" class="btn btn-plain btn-sm">지우기</button></form></td>
+      </tr></tbody>
+    </table></div>
+    <form th:action="@{/hr/children}" method="post" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin:0;">
+      <div class="field" style="margin:0;"><label for="cn">자녀 이름</label><input id="cn" name="name" class="input" required maxlength="50"></div>
+      <div class="field" style="margin:0;"><label for="cb">생년월일 (출산 예정일)</label><input id="cb" name="birth" type="date" class="input" required></div>
+      <button type="submit" class="btn btn-outline">자녀 등록</button>
+    </form>
+  </section>
+
+  <form class="panel" th:action="@{/hr/absence}" method="post" style="gap:12px;">
+    <h2>휴직 신청</h2>
+    <div class="grid-fields">
+      <div class="field"><label for="ak">종류 <span class="req">*</span></label><select id="ak" name="kind" class="select" required>
+        <option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}">육아휴직</option></select></div>
+      <div class="field"><label for="ac">대상 자녀 (육아휴직)</label><select id="ac" name="childId" class="select"><option value="">—</option>
+        <option th:each="c : ${children}" th:value="${c['id']}" th:text="${c['label']}">자녀</option></select></div>
+      <div class="field"><label for="as">시작일 <span class="req">*</span></label><input id="as" name="start" type="date" class="input" required th:value="${today}"></div>
+      <div class="field"><label for="ae">끝나는 날 <span class="req">*</span></label><input id="ae" name="end" type="date" class="input" required></div>
+    </div>
+    <div class="field"><label for="ar">사유 <span class="req">*</span></label>
+      <textarea id="ar" name="reason" class="textarea" rows="2" required minlength="2" maxlength="1000" placeholder="예: 자녀 양육"></textarea></div>
+    <p class="hint" style="margin:0;" th:text="'육아휴직은 만 ' + ${parentalAge} + '세 이하(또는 그 나이 학년 이하) 자녀, 자녀 1명당 3년 이내입니다. 질병휴직 1년(부득이하면 1년 연장), 가족돌봄휴직 1년(재직 중 총 3년), 자기개발휴직 1년, 배우자 동반휴직 3년 이내 (지방공무원법 제63조 요지). 기관 인사 규정을 함께 확인하세요.'">안내</p>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">휴직 신청</button></div>
+  </form>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>내 휴직</h2></div>
+    <p th:if="${#lists.isEmpty(mine)}" class="hint" style="padding:0 24px 20px;">없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(mine)}"><table class="list stack">
+      <thead><tr><th scope="col">종류</th><th scope="col">기간</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead>
+      <tbody><tr th:each="a : ${mine}">
+        <td data-label="종류" th:text="${a['kindLabel']}">종류</td>
+        <td data-label="기간" th:text="${a['startDate']} + ' ~ ' + ${a['endDate']} + ' (' + ${a['days']} + '일)'">기간</td>
+        <td data-label="상태"><span th:text="${a['statusLabel']}">상태</span>
+          <small th:if="${a['returnDate']}" class="muted" style="display:block" th:text="${a['returnDate']} + ' 복직'"></small>
+          <small th:if="${a['note']}" class="muted" style="display:block" th:text="${a['note']}"></small></td>
+        <td data-label="관리"><form th:if="${a['status'] == 'REQ'}" th:action="@{/hr/absence/{id}/cancel(id=${a['id']})}" method="post" style="margin:0;">
+          <button type="submit" class="btn btn-plain btn-sm">취소</button></form><span th:unless="${a['status'] == 'REQ'}">—</span></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+
+  <th:block th:if="${canManage}">
+    <form class="search-bar" th:action="@{/hr/absence}" method="get">
+      <label for="fs" style="font-weight:700;">휴직 관리 (인사 담당)</label>
+      <select id="fs" name="status" class="select" style="max-width:200px;"><option value="">모두</option>
+        <option th:each="s : ${statuses}" th:value="${s.key}" th:text="${s.value}" th:selected="${s.key == status}">신청</option></select>
+      <button type="submit" class="btn btn-outline">보기</button>
+    </form>
+    <section class="panel flush">
+      <div class="panel-head"><h2 th:text="'전체 휴직 ' + ${#lists.size(all)} + '건'">전체</h2></div>
+      <div class="table-wrap" th:unless="${#lists.isEmpty(all)}"><table class="list stack">
+        <thead><tr><th scope="col">직원</th><th scope="col">종류</th><th scope="col">기간</th><th scope="col">상태</th><th scope="col">처리</th></tr></thead>
+        <tbody><tr th:each="a : ${all}">
+          <td data-label="직원" th:text="(${a['deptName']} ?: '') + ' ' + ${a['userName']}">직원</td>
+          <td data-label="종류" th:text="${a['kindLabel']}">종류</td>
+          <td data-label="기간"><span th:text="${a['startDate']} + ' ~ ' + ${a['endDate']}">기간</span>
+            <small th:if="${a['endingSoon']}" style="display:block; color:var(--orange-fg);">30일 안에 끝남 — 복직 준비</small>
+            <small class="muted" style="display:block" th:text="${a['reason']}">사유</small></td>
+          <td data-label="상태" th:text="${a['statusLabel']} + (${a['returnDate']} != null ? ' (' + ${a['returnDate']} + ')' : '')">상태</td>
+          <td data-label="처리">
+            <th:block th:if="${a['status'] == 'REQ'}">
+              <form th:action="@{/hr/absence/{id}/approve(id=${a['id']})}" method="post" style="margin:0 0 4px;"><button type="submit" class="btn btn-primary btn-sm">승인</button></form>
+              <form th:action="@{/hr/absence/{id}/reject(id=${a['id']})}" method="post" style="display:flex; gap:4px; margin:0;">
+                <label class="sr-only" th:for="'rn' + ${a['id']}">반려 사유</label>
+                <input th:id="'rn' + ${a['id']}" name="note" class="input" required minlength="2" maxlength="300" placeholder="반려 사유" style="height:36px; font-size:14px; width:120px;">
+                <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">반려</button></form>
+            </th:block>
+            <th:block th:if="${a['status'] == 'APPROVED'}">
+              <form th:action="@{/hr/absence/{id}/return(id=${a['id']})}" method="post" style="display:flex; gap:4px; margin:0 0 4px;">
+                <label class="sr-only" th:for="'rd' + ${a['id']}">복직일</label>
+                <input th:id="'rd' + ${a['id']}" name="day" type="date" class="input" required th:value="${a['endDate'].plusDays(1)}" style="height:36px; font-size:14px;">
+                <button type="submit" class="btn btn-primary btn-sm" style="height:36px;">복직</button></form>
+              <form th:action="@{/hr/absence/{id}/extend(id=${a['id']})}" method="post" style="display:flex; gap:4px; margin:0;">
+                <label class="sr-only" th:for="'xd' + ${a['id']}">새 끝나는 날</label>
+                <input th:id="'xd' + ${a['id']}" name="day" type="date" class="input" required style="height:36px; font-size:14px;">
+                <button type="submit" class="btn btn-plain btn-sm" style="height:36px;">연장</button></form>
+            </th:block>
+            <span th:unless="${a['status'] == 'REQ' or a['status'] == 'APPROVED'}">—</span>
+          </td>
+        </tr></tbody>
+      </table></div>
+    </section>
+    <form class="panel" th:action="@{/hr/substitute}" method="post" style="gap:10px;">
+      <h2>대체휴무 부여 (인사 담당)</h2>
+      <p class="hint" style="margin:0;">휴일이나 정규 근무시간 외에 8시간 이상 근무한 직원에게 대체휴무 1일을 줍니다 (인사혁신처 복무 예규). 직원은 복무 신청 › 대체휴무에서 남은 날 안에서 씁니다.</p>
+      <div class="grid-fields">
+        <div class="field"><label for="sl">직원</label><select id="sl" name="loginId" class="select" required><option value="">선택</option>
+          <option th:each="u : ${staff}" th:value="${u.loginId}" th:text="(${u.dept()} ?: '') + ' ' + ${u.userName}">직원</option></select></div>
+        <div class="field"><label for="sd">근무한 날</label><input id="sd" name="day" type="date" class="input" required></div>
+        <div class="field"><label for="sh">근무 시간</label><input id="sh" name="hours" type="number" min="8" max="24" step="0.5" value="8" class="input" required></div>
+      </div>
+      <div class="field"><label for="sr2">근무 내용</label><input id="sr2" name="reason" class="input" required minlength="2" maxlength="300" placeholder="예: 산불 비상근무 (토요일 09:00~18:00)"></div>
+      <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-outline">대체휴무 1일 부여</button></div>
+      <div class="table-wrap" th:unless="${#lists.isEmpty(substitutes)}"><table class="list stack">
+        <thead><tr><th scope="col">직원</th><th scope="col">근무한 날</th><th scope="col">시간</th><th scope="col" style="text-align:left">내용</th><th scope="col">부여</th></tr></thead>
+        <tbody><tr th:each="s : ${substitutes}">
+          <td data-label="직원" th:text="(${s['deptName']} ?: '') + ' ' + (${s['userName']} ?: ${s['loginId']})">직원</td>
+          <td data-label="근무한 날" th:text="${s['day']}">날</td>
+          <td data-label="시간" th:text="${s['hours']}">8</td>
+          <td class="left" data-label="내용" th:text="${s['reason']}">내용</td>
+          <td data-label="부여" th:text="${s['grantedBy']}">담당</td>
+        </tr></tbody>
+      </table></div>
+    </form>
+    <form th:if="${loginUser.admin}" class="panel" th:action="@{/hr/absence/settings}" method="post" style="flex-direction:row; flex-wrap:wrap; gap:8px; align-items:flex-end;">
+      <div class="field" style="margin:0;"><label for="pa">육아휴직 대상 자녀 나이 (만, 법령 개정 시 바꾸세요)</label>
+        <input id="pa" name="age" type="number" min="1" max="18" class="input" th:value="${parentalAge}" style="width:120px;"></div>
+      <button type="submit" class="btn btn-outline">저장</button>
+    </form>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

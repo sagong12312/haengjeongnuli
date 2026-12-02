@@ -314,6 +314,8 @@ public class WorkPayService {
             // 그날 승인된 휴가·출장·시간외 명령
             String dutyText = null;
             boolean fullAway = false, amOff = false, pmOff = false;
+            LocalTime lateLimit = sch[0];
+            LocalTime earlyLimit = sch[1];
             List<OvertimeCalculator.Order> orders = new ArrayList<>();
             for (DutyRequestVO r : duties) {
                 if (d.isBefore(r.getStartDate()) || d.isAfter(r.getEndDate())) {
@@ -321,6 +323,20 @@ public class WorkPayService {
                 }
                 if (r.getKind() == DutyKind.OVERTIME) {
                     orders.add(new OvertimeCalculator.Order(LocalTime.parse(r.getStartTime()), LocalTime.parse(r.getEndTime())));
+                    continue;
+                }
+                if (r.getKind() == DutyKind.CHILDCARE) {
+                    // 육아시간: 출근 쪽이면 그만큼 늦게 와도 지각이 아니고, 퇴근 쪽이면 일찍 가도 조퇴가 아니다
+                    LocalTime cs = LocalTime.parse(r.getStartTime());
+                    LocalTime ce = LocalTime.parse(r.getEndTime());
+                    if (!cs.isAfter(sch[0]) && ce.isAfter(lateLimit)) {
+                        lateLimit = ce;
+                    }
+                    if (!ce.isBefore(sch[1]) && cs.isBefore(earlyLimit)) {
+                        earlyLimit = cs;
+                    }
+                    String label = "육아시간(" + r.getStartTime() + "~" + r.getEndTime() + ")";
+                    dutyText = dutyText == null ? label : dutyText + ", " + label;
                     continue;
                 }
                 String label = r.getKind().getLabel() + (r.getHalfDay() == null ? "" : "AM".equals(r.getHalfDay()) ? "(오전)" : "(오후)")
@@ -336,8 +352,8 @@ public class WorkPayService {
             }
             boolean isLate = false, isEarly = false, isMissing = false;
             if (!holiday && !fullAway && in != null) {
-                isLate = !amOff && in.toLocalTime().isAfter(sch[0]);
-                isEarly = !pmOff && out != null && out.toLocalDate().equals(d) && out.toLocalTime().isBefore(sch[1]);
+                isLate = !amOff && in.toLocalTime().isAfter(lateLimit);
+                isEarly = !pmOff && out != null && out.toLocalDate().equals(d) && out.toLocalTime().isBefore(earlyLimit);
             }
             if (in != null && out == null && d.isBefore(today)) {
                 isMissing = true;
