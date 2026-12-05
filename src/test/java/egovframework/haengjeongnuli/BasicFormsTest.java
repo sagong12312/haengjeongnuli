@@ -41,6 +41,15 @@ class BasicFormsTest {
             assertThat(res.getStatus()).as(n).isEqualTo(200);
             assertThat(res.getContentAsByteArray().length).isGreaterThan(10_000);
         }
+        // 법정 증명서 서식은 '증명' 분류, 채워 만들 수 없다 (보기·내려받기만)
+        for (String n : List.of("가족관계기록부(일반)", "기본증명서(일반)", "기본등록표(등본)", "기본등록표(초본)")) {
+            HwpFormVO f = all.stream().filter(x -> n.equals(x.getName())).findFirst().orElseThrow(() -> new AssertionError(n + " 없음"));
+            assertThat(f.getCategory()).isEqualTo("증명");
+            assertThat(f.isFillable()).isFalse();
+            MockMvc g = TestUsers.mvcAs(ctx, TestUsers.general());
+            assertThat(g.perform(get("/forms/" + f.getFormId() + "/file")).andReturn().getResponse().getStatus()).isEqualTo(200);
+            assertThat(g.perform(get("/forms/" + f.getFormId() + "/fill")).andReturn().getResponse().getStatus()).isEqualTo(404);
+        }
         // 창구에서 민원을 받고 그 민원 화면에 민원 서식이 보인다
         String id = "b" + UUID.randomUUID().toString().substring(0, 8);
         UserForm uf = new UserForm();

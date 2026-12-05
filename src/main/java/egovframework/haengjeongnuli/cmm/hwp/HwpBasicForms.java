@@ -21,7 +21,7 @@ import egovframework.haengjeongnuli.cmm.LoginUser;
 
 /**
  * 기본 한글 서식 (forms/basic/*.hwp): 처음 켤 때 서식함에 없으면 넣는다. 관리자가 지우거나 멈춘 서식은 다시 넣지 않는다(이름으로 확인).
- * 시정명령서·시정권고서·처리요청서·처리서 (기관에서 받은 양식).
+ * 시정명령서·시정권고서·처리요청서·처리서 (기관에서 받은 양식), 가족관계기록부·기본증명서·기본등록표 등본·초본(가상 견본 증명서: 보기·내려받기만).
  */
 @Component
 public class HwpBasicForms implements ApplicationRunner {
@@ -33,7 +33,11 @@ public class HwpBasicForms implements ApplicationRunner {
             "correction-order.hwp", "시정명령서",
             "correction-advice.hwp", "시정권고서",
             "process-request.hwp", "처리요청서",
-            "process-result.hwp", "처리서");
+            "process-result.hwp", "처리서",
+            "family-record.hwp", "가족관계기록부(일반)",
+            "basic-cert.hwp", "기본증명서(일반)",
+            "register-full.hwp", "기본등록표(등본)",
+            "register-abstract.hwp", "기본등록표(초본)");
 
     private final HwpFormService forms;
 
@@ -65,7 +69,9 @@ public class HwpBasicForms implements ApplicationRunner {
                 try (InputStream in = r.getInputStream()) {
                     bytes = in.readAllBytes();
                 }
-                HwpFormService.Result res = forms.upload(name, "민원", new Bytes(name + ".hwp", bytes), system);
+                // 법정 증명서 서식은 '증명' 분류로 넣고 채워 만들지 않는다 (보기·내려받기만)
+                String category = HwpFormService.isCertificate(name) ? "증명" : "민원";
+                HwpFormService.Result res = forms.upload(name, category, new Bytes(name + ".hwp", bytes), system);
                 log.info("기본 서식 {}: {}", name, res.message());
             }
         } catch (Exception e) {
