@@ -34,6 +34,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +69,7 @@ import egovframework.haengjeongnuli.cmm.hwp.HwpFormVO;
 @Service
 public class CitizenCertService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CitizenCertService.class);
     public static final String PREFIX = "HJN-NPKI";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long CHALLENGE_SECONDS = 300;
@@ -162,6 +165,8 @@ public class CitizenCertService {
     private final HwpFormService forms;
     @org.springframework.beans.factory.annotation.Autowired
     private egovframework.haengjeongnuli.cmm.org.OrgService org;
+    @org.springframework.beans.factory.annotation.Autowired
+    private NpkiRevocation revocation;
     private final Set<TrustAnchor> anchors;
     private final Map<String, Challenge> challenges = new ConcurrentHashMap<>();
 
@@ -283,6 +288,7 @@ public class CitizenCertService {
             throw bad("not_matched", "행정등록번호 또는 연결코드가 맞지 않습니다.");
         }
         X509Certificate cert = checkCert(req.cert());
+        NpkiRevocation.Result rv = checkRevocation(cert);
         String holder = holderOf(cn(cert.getSubjectX500Principal().getName()));
         if (!normName(holder).equals(normName(p.getName())))
             throw bad("name_mismatch", "공동인증서 소유자 이름이 행정등록부 이름과 다릅니다. 본인 명의 인증서를 쓰세요.");
@@ -293,7 +299,9 @@ public class CitizenCertService {
         mapper.insertLink(mapper.nextLinkId(), memberId, p.getPersonId(), cert.getSubjectX500Principal().getName(),
                 cert.getIssuerX500Principal().getName(), cert.getSerialNumber().toString(16), fingerprint(cert),
                 LocalDateTime.ofInstant(cert.getNotAfter().toInstant(), ZoneId.systemDefault()), now);
-        return status(memberId);
+        Map<String, Object> out = status(memberId);
+        out.put("revocation", rv.status().name());
+        return out;
     }
 
     public Map<String, Object> status(long memberId) {
@@ -359,6 +367,7 @@ public class CitizenCertService {
         X509Certificate cert = checkCert(req.cert());
         if (!fingerprint(cert).equals(k.getFingerprint()))
             throw new EPetitionService.Problem(403, "other_cert", "연결된 공동인증서가 아닙니다. 인증서를 바꿨다면 다시 연결해 주세요.");
+        NpkiRevocation.Result rv = checkRevocation(cert);
         String purpose = req.purpose().trim();
         if (!verifySig(cert, issueMessage(memberId, req.formId(), purpose, challenge), req.signature()))
             throw bad("bad_signature", "서명을 확인하지 못했습니다.");
@@ -369,6 +378,7 @@ public class CitizenCertService {
         out.put("issueNo", r.issueNo());
         out.put("fileName", r.fileName());
         out.put("pdf", Base64.getEncoder().encodeToString(r.bytes()));
+        out.put("revocation", rv.status().name());
         return out;
     }
 
@@ -462,6 +472,18 @@ public class CitizenCertService {
             }
         }
         return cert;
+    }
+
+    /** 폐지·효력정지 확인: 폐지면 거절, 확인을 못 하면 strict 일 때만 거절 */
+    private NpkiRevocation.Result checkRevocation(X509Certificate cert) {
+        NpkiRevocation.Result rv = revocation == null ? new NpkiRevocation.Result(NpkiRevocation.Status.UNKNOWN, "-", "off") : revocation.check(cert, anchors);
+        if (rv.revoked()) throw bad("cert_revoked", "폐지되었거나 효력이 정지된 공동인증서입니다. 발급기관에서 새로 받아 주세요.");
+        if (rv.status() == NpkiRevocation.Status.UNKNOWN) {
+            LOG.info("공동인증서 폐지 확인 못 함 (serial {}): {}", cert.getSerialNumber().toString(16), rv.detail());
+            if (revocation != null && revocation.mode() == NpkiRevocation.Mode.STRICT)
+                throw bad("revocation_unknown", "인증서 폐지 여부를 확인하지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+        }
+        return rv;
     }
 
     static boolean verifySig(X509Certificate cert, String message, String sigB64) {
