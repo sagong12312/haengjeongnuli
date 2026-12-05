@@ -66,11 +66,18 @@ class PersonRegCertTest {
 
     @Test
     void 행정등록번호_규칙() {
-        assertThat(PersonRegService.regNo(LocalDate.of(2000, 1, 1), "M", 1)).isEqualTo("20000101-3-0002000-00001");
-        assertThat(PersonRegService.regNo(LocalDate.of(1985, 12, 31), "F", 42)).isEqualTo("19851231-2-0738420-00042");
-        assertThat(PersonRegService.regNo(LocalDate.of(1899, 3, 2), "F", 7)).startsWith("18990302-0-");
-        assertThat(PersonRegService.validRegNo("20000101-3-0002000-00009", LocalDate.of(2000, 1, 1), "M")).isTrue();
-        assertThat(PersonRegService.validRegNo("20000101-4-0002000-00009", LocalDate.of(2000, 1, 1), "M")).isFalse();
+        LocalDate d = LocalDate.of(2000, 1, 1);
+        // 2·0·0·0·0·1·0·1 / 1·2·3·4·5 / 1·2·3·4·5·6·7 에 2~9 가중치 → 합 222, (11 - 222 % 11) % 10 = 9
+        assertThat(PersonRegService.withCheck("20000101-12345-1234567")).isEqualTo("20000101-12345-1234567-9");
+        for (int i = 0; i < 200; i++) {
+            String no = PersonRegService.newRegNo(d);
+            assertThat(no).matches("20000101-\\d{5}-\\d{7}-\\d");
+            assertThat(PersonRegService.validRegNo(no, d)).as(no).isTrue();
+        }
+        assertThat(PersonRegService.validRegNo("20000101-12345-1234567-8", d)).as("검증번호 틀림").isFalse();
+        assertThat(PersonRegService.validRegNo("20000101-12345-1234576-9", d)).as("두 숫자 바꿔 적음").isFalse();
+        assertThat(PersonRegService.validRegNo("20000102-12345-1234567-9", d)).as("생년월일 다름").isFalse();
+        assertThat(PersonRegService.validRegNo("20000101-1234-1234567-9", d)).as("자리수").isFalse();
     }
 
     @Test
@@ -79,11 +86,14 @@ class PersonRegCertTest {
         assertThat(persons.transfer(form("아빠", "M", LocalDate.of(1990, 5, 5)), TestUsers.general()).ok()).isFalse();
         PersonRegService.Form ff = form("누리아빠", "M", LocalDate.of(1990, 5, 5));
         ff.nameHanja = "累理";
-        ff.regNo = "19900505-1-0049750-77777";
+        ff.regNo = PersonRegService.withCheck("19900505-77777-0049750");
         var rf = persons.transfer(ff, me);
         assertThat(rf.ok()).as(rf.message()).isTrue();
         PersonVO father = persons.get(rf.id());
-        assertThat(father.getRegNo()).isEqualTo("19900505-1-0049750-77777");
+        assertThat(father.getRegNo()).isEqualTo(ff.regNo);
+        PersonRegService.Form wrong = form("틀린번호", "M", LocalDate.of(1990, 5, 5));
+        wrong.regNo = "19900505-77777-0049750-" + ((PersonRegService.checkDigit("19900505777770049750") + 1) % 10);
+        assertThat(persons.transfer(wrong, me).message()).contains("검증번호");
         assertThat(persons.transfer(ff, me).message()).contains("이미 등록된");
         PersonRegService.Form mf = form("누리엄마", "F", LocalDate.of(1992, 7, 8));
         mf.headRegNo = father.getRegNo();
@@ -102,7 +112,8 @@ class PersonRegCertTest {
         var rb = persons.birth(bf, me);
         assertThat(rb.ok()).as(rb.message()).isTrue();
         PersonVO baby = persons.get(rb.id());
-        assertThat(baby.getRegNo()).startsWith(baby.getBirthDate().toString().replace("-", "") + "-4-");
+        assertThat(baby.getRegNo()).startsWith(baby.getBirthDate().toString().replace("-", "") + "-");
+        assertThat(PersonRegService.validRegNo(baby.getRegNo(), baby.getBirthDate())).isTrue();
         assertThat(baby.getHouseholdId()).isEqualTo(father.getPersonId());
         assertThat(baby.getRelation()).isEqualTo("자녀");
         PersonRegService.Form bad = form("이상", "M", LocalDate.now().minusDays(3));

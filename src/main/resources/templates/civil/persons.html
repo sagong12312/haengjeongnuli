@@ -6,8 +6,8 @@
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
   <div><span class="crumb"><a th:href="@{/civil}">민원</a> › 행정등록부</span><h1>행정등록부</h1></div>
-  <p class="hint">출생신고나 다른 기관에서 이관받아 사람을 등록하면 행정등록번호가 매겨집니다. 번호 규칙: 생년월일(YYYYMMDD)-성별 숫자-연×월×일(7자리)-등록 순번(5자리).
-    성별 숫자는 1900년대 1(남)·2(여), 2000년대 3·4, 1800년대 9·0입니다. 이 등록부는 행정누리 안에서만 쓰는 가상 등록부입니다.
+  <p class="hint">출생신고나 다른 기관에서 이관받아 사람을 등록하면 행정등록번호가 매겨집니다. 번호 규칙: 생년월일(YYYYMMDD)-무작위 5자리-무작위 7자리-검증번호 1자리 (예: 20000101-48213-0937265-4).
+    검증번호는 앞 숫자 20개에 2~9를 차례로 곱해 더한 값으로 정하므로, 숫자를 잘못 옮겨 적으면 대부분 걸러집니다. 이 등록부는 행정누리 안에서만 쓰는 가상 등록부입니다.
     <a th:href="@{/civil/certs/doc}">증명서 발급</a> · <a th:href="@{/civil/certs/verify}">진위확인</a></p>
 
   <div class="tabs" style="display:flex; gap:8px; margin:8px 0;">

@@ -14,8 +14,9 @@ import egovframework.haengjeongnuli.cmm.LoginUser;
 
 /**
  * 가상 행정등록부. 출생신고나 다른 기관에서 이관받아 사람을 등록하고 행정등록번호를 매긴다.
- * 행정등록번호: 생년월일(YYYYMMDD)-성별 숫자-(연×월×일을 7자리로 0 채움)-등록 순번 5자리.
- * 성별 숫자는 1800년대 9·0, 1900년대 1·2, 2000년대 3·4 (남·여).
+ * 행정등록번호: 생년월일(YYYYMMDD)-무작위 5자리-무작위 7자리-검증번호 1자리 (예: 20000101-48213-0937265-4).
+ * 검증번호: 앞의 숫자 20개에 2,3,4,5,6,7,8,9,2,3,… 를 차례로 곱해 더하고, (11 - 합 % 11) % 10.
+ * 숫자 하나를 잘못 적거나 이웃한 두 숫자를 바꿔 적으면 대부분 검증번호가 맞지 않아 걸러진다.
  * 세대는 세대주의 번호로 묶어 등본을 만들고, 주소가 바뀐 이력으로 초본을 만든다. 등록·변경은 창구 직원·관리자만.
  */
 @Service
@@ -27,7 +28,8 @@ public class PersonRegService {
 
     /** 세대주와의 관계 */
     public static final List<String> RELATIONS = List.of("배우자", "자녀", "부", "모", "손자녀", "형제자매", "동거인", "기타");
-    public static final Pattern REG_NO = Pattern.compile("(\\d{8})-(\\d)-(\\d{7})-(\\d{5,})");
+    public static final Pattern REG_NO = Pattern.compile("(\\d{8})-(\\d{5})-(\\d{7})-(\\d)");
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
 
     private final PersonRegMapper mapper;
 
@@ -46,29 +48,42 @@ public class PersonRegService {
     public List<PersonVO> children(long id) { return mapper.selectChildren(id); }
     public List<PersonHistVO> history(long id) { return mapper.selectHist(id); }
 
-    /** 성별 숫자 (주민등록번호 뒷자리 첫 숫자와 같은 규칙) */
-    public static int sexDigit(LocalDate birth, String sex) {
-        boolean male = "M".equals(sex);
-        int y = birth.getYear();
-        if (y < 1900) return male ? 9 : 0;
-        if (y < 2000) return male ? 1 : 2;
-        return male ? 3 : 4;
+    /** 검증번호: 숫자 20개에 2~9 가중치를 차례로 곱한 합으로 (11 - 합 % 11) % 10 */
+    public static int checkDigit(String digits20) {
+        int sum = 0;
+        for (int i = 0; i < digits20.length(); i++) {
+            sum += (digits20.charAt(i) - '0') * (2 + i % 8);
+        }
+        return (11 - sum % 11) % 10;
     }
 
-    /** 행정등록번호 만들기 */
-    public static String regNo(LocalDate birth, String sex, long serial) {
-        long product = (long) birth.getYear() * birth.getMonthValue() * birth.getDayOfMonth();
-        return String.format("%04d%02d%02d-%d-%07d-%05d", birth.getYear(), birth.getMonthValue(), birth.getDayOfMonth(),
-                sexDigit(birth, sex), product, serial);
+    /** 앞 세 부분(YYYYMMDD-5자리-7자리)에 검증번호를 붙인다 */
+    public static String withCheck(String body) {
+        return body + "-" + checkDigit(body.replace("-", ""));
     }
 
-    /** 이관받은 번호가 규칙(생년월일·성별·곱)에 맞는지 */
-    public static boolean validRegNo(String no, LocalDate birth, String sex) {
+    /** 새 행정등록번호 (무작위, 겹치지 않는 것은 저장 전에 확인) */
+    public static String newRegNo(LocalDate birth) {
+        String body = String.format("%04d%02d%02d-%05d-%07d", birth.getYear(), birth.getMonthValue(), birth.getDayOfMonth(),
+                RANDOM.nextInt(100_000), RANDOM.nextInt(10_000_000));
+        return withCheck(body);
+    }
+
+    /** 형식·생년월일·검증번호가 맞는지 */
+    public static boolean validRegNo(String no, LocalDate birth) {
         if (no == null || birth == null) return false;
         var m = REG_NO.matcher(no.trim());
         if (!m.matches()) return false;
-        String expected = regNo(birth, sex, 0);
-        return no.trim().startsWith(expected.substring(0, expected.lastIndexOf('-') + 1));
+        if (!m.group(1).equals(String.format("%04d%02d%02d", birth.getYear(), birth.getMonthValue(), birth.getDayOfMonth()))) return false;
+        return checkDigit(m.group(1) + m.group(2) + m.group(3)) == Integer.parseInt(m.group(4));
+    }
+
+    private String uniqueRegNo(LocalDate birth) {
+        for (int i = 0; i < 20; i++) {
+            String no = newRegNo(birth);
+            if (mapper.selectByRegNo(no) == null) return no;
+        }
+        throw new IllegalStateException("행정등록번호를 만들지 못했습니다.");
     }
 
     /** 입력 공통 */
@@ -140,7 +155,7 @@ public class PersonRegService {
         if (t(f.fromOrg, 100) == null) return Result.fail("이관 전 기관을 입력하세요.");
         String no = t(f.regNo, 30);
         if (no != null) {
-            if (!validRegNo(no, f.birthDate, f.sex)) return Result.fail("행정등록번호가 생년월일·성별과 맞지 않습니다. 형식: YYYYMMDD-성별-연×월×일(7자리)-순번(5자리)");
+            if (!validRegNo(no, f.birthDate)) return Result.fail("행정등록번호가 맞지 않습니다 (앞 8자리는 생년월일, 마지막 검증번호 확인). 형식: YYYYMMDD-5자리-7자리-검증번호");
             if (byRegNo(no) != null) return Result.fail("이미 등록된 행정등록번호입니다.");
         }
         PersonVO father = byRegNo(t(f.fatherRegNo, 30));
@@ -173,7 +188,7 @@ public class PersonRegService {
         v.setNameHanja(t(f.nameHanja, 50));
         v.setSex(f.sex);
         v.setBirthDate(f.birthDate);
-        v.setRegNo(regNo(f.birthDate, f.sex, v.getPersonId()));
+        v.setRegNo(uniqueRegNo(f.birthDate));
         v.setBirthPlace(t(f.birthPlace, 200));
         v.setBon(t(f.bon, 20));
         v.setBasePlace(t(f.basePlace, 200));
