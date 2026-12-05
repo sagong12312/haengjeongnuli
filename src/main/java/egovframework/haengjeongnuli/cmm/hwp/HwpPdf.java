@@ -362,6 +362,13 @@ public final class HwpPdf {
         }
         st.append(charStyle(first));
         if (noWrap) st.append("white-space:pre;");
+        boolean stamp = seal != null && !sealDone && sealSrc != null
+                && plain(p).replaceAll("\\s+", "").contains(seal.anchor().replaceAll("\\s+", ""));
+        if (stamp) {
+            // 발급자 줄: 굵게, 오른쪽 정렬, 오른쪽에 직인 자리
+            st.append("text-align:right;font-weight:bold;padding-right:")
+                    .append(String.format(Locale.ROOT, "%.1fmm", sealMm * 0.85)).append(';');
+        }
 
         List<Control> anchored = new ArrayList<>();
         List<Control> inline = new ArrayList<>();
@@ -394,8 +401,7 @@ public final class HwpPdf {
         if (!onlyTables) {
             out.append("<p style=\"").append(st).append("\">");
             out.append(text.isEmpty() ? "&#160;" : text);
-            if (seal != null && !sealDone && sealSrc != null && !text.isEmpty()
-                    && plain(p).replaceAll("\\s+", "").contains(seal.anchor().replaceAll("\\s+", ""))) {
+            if (stamp && !text.isEmpty()) {
                 // 끝 글자에 반쯤 겹치게: 글자 줄 가운데에 직인 가운데가 오도록
                 out.append("<span style=\"position:relative;display:inline-block;width:0;height:0\"><img src=\"").append(sealSrc)
                         .append("\" style=\"position:absolute;left:").append(String.format(Locale.ROOT, "%.1fmm", -sealMm * 0.22))
@@ -545,7 +551,11 @@ public final class HwpPdf {
                 String c = String.valueOf(t.charAt(i));
                 double cx = size - 60 - cw * (col + 0.5);
                 double cy = 60 + ch * (row + 0.5);
-                g.drawString(c, (float) (cx - fm.stringWidth(c) / 2.0), (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
+                float gx = (float) (cx - fm.stringWidth(c) / 2.0), gy = (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0);
+                java.awt.Shape glyph = font.createGlyphVector(g.getFontRenderContext(), c).getOutline(gx, gy);
+                g.fill(glyph);
+                g.setStroke(new java.awt.BasicStroke(6f));
+                g.draw(glyph); // 획을 굵게
             }
             g.dispose();
             ByteArrayOutputStream o = new ByteArrayOutputStream();
