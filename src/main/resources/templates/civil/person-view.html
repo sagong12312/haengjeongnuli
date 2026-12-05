@@ -79,6 +79,35 @@
       <label for="sd">혼인일</label><input id="sd" name="date" type="date" class="input">
       <button type="submit" class="btn btn-primary">혼인 기록</button>
     </form>
+    <form class="panel" th:action="@{/civil/persons/{id}/remark(id=${p.personId})}" method="post" style="gap:10px;">
+      <h2>기타 행정 참고 사항</h2>
+      <p class="hint" style="margin:0;">병역·장애 등. 적은 그대로 기본등록표(등·초본)의 '기타 행정 참고 사항' 칸에 나옵니다.</p>
+      <label for="rm" class="sr-only">기타 행정 참고 사항</label>
+      <textarea id="rm" name="remark" class="input" rows="3" maxlength="500" th:text="${p.remark}" placeholder="예: 육군 병장 만기전역 (2010.01.01) / 심한 장애 · 지체"></textarea>
+      <button type="submit" class="btn btn-primary">저장</button>
+    </form>
+    <div class="panel" style="gap:10px;" th:unless="${p.dead}">
+      <h2>전자민원 공동인증서</h2>
+      <p class="hint" style="margin:0;">본인이 전자민원에서 자기 공동인증서로 증명서를 발급받으려면, 창구에서 받은 연결코드를 한 번 넣어 인증서를 연결합니다. 코드는 24시간 동안 한 번만 쓸 수 있습니다.</p>
+      <div th:if="${npkiCode}" class="alert" role="status" style="font-size:1.1rem;">
+        연결코드 <strong style="font-size:1.4rem;letter-spacing:.1em;" th:text="${npkiCode}">0000-0000</strong>
+        <br><span class="hint">이 화면을 벗어나면 다시 볼 수 없습니다. 민원인에게 '공동인증서 연결 안내' 쪽지에 적어 주세요.</span>
+      </div>
+      <p th:if="${npkiLink}" style="margin:0;">연결됨: <strong th:text="${npkiLink.holder}">홍길동</strong>
+        · <span th:text="${npkiLink.issuerName}">기관</span>
+        · 만료 <span th:text="${#temporals.format(npkiLink.notAfter, 'yyyy-MM-dd')}">-</span>
+        · 연결 <span th:text="${#temporals.format(npkiLink.linkedAt, 'yyyy-MM-dd HH:mm')}">-</span></p>
+      <p th:unless="${npkiLink}" class="hint" style="margin:0;">연결된 공동인증서가 없습니다.</p>
+      <form th:action="@{/civil/persons/{id}/npki-code(id=${p.personId})}" method="post" style="display:grid;gap:6px;">
+        <label><input type="checkbox" name="idChecked" value="Y" required> 신분증으로 본인 확인함</label>
+        <label><input type="checkbox" name="consent" value="Y" required> 개인정보 수집·이용 동의서(서면)를 받음
+          <a th:href="@{/civil/counter-forms/print(form='npki-consent')}" target="_blank">동의서 출력</a></label>
+        <button type="submit" class="btn btn-primary">연결코드 만들기</button>
+      </form>
+      <form th:if="${npkiLink}" th:action="@{/civil/persons/{id}/npki-unlink(id=${p.personId})}" method="post">
+        <button type="submit" class="btn btn-outline" data-confirm="공동인증서 연결을 끊습니다. 본인이 다시 연결코드를 받아야 합니다.">연결 끊기 (분실·도용 신고)</button>
+      </form>
+    </div>
     <form class="panel" th:action="@{/civil/persons/{id}/death(id=${p.personId})}" method="post" style="gap:10px;">
       <h2>사망</h2>
       <label for="dd">사망일</label><input id="dd" name="date" type="date" class="input" required>

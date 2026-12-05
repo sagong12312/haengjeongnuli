@@ -315,6 +315,88 @@ public class EPetitionApiController {
         return ok(out);
     }
 
+    /* ---------------------------------------------------------------- 공동인증서·증명서 인터넷 발급·문서 진위확인 */
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private CitizenCertService npki;
+
+    public record ChallengeRequest(String purpose) {}
+
+    @PostMapping("/members/{id:\\d+}/npki/challenge")
+    public ResponseEntity<Map<String, Object>> npkiChallenge(@PathVariable long id, @RequestBody(required = false) ChallengeRequest req) {
+        members.get(id);
+        return ok(npki.challenge(id, req == null ? null : req.purpose()));
+    }
+
+    @GetMapping("/members/{id:\\d+}/npki")
+    public ResponseEntity<Map<String, Object>> npkiStatus(@PathVariable long id) {
+        members.get(id);
+        return ok(npki.status(id));
+    }
+
+    @PostMapping("/members/{id:\\d+}/npki")
+    public ResponseEntity<Map<String, Object>> npkiRegister(@PathVariable long id, @RequestBody(required = false) CitizenCertService.RegisterRequest req,
+                                                            @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
+        members.get(id);
+        try {
+            Map<String, Object> out = npki.register(id, req);
+            audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.EPETITION_MEMBER, "회원번호 " + id, "공동인증서 연결 " + client(clientIp));
+            return ok(out);
+        } catch (EPetitionService.Problem p) {
+            audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.EPETITION_MEMBER, "회원번호 " + id, "공동인증서 연결 실패 " + p.code() + " " + client(clientIp));
+            throw p;
+        }
+    }
+
+    @PostMapping("/members/{id:\\d+}/npki/revoke")
+    public ResponseEntity<Map<String, Object>> npkiRevoke(@PathVariable long id,
+                                                          @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
+        members.get(id);
+        Map<String, Object> out = npki.revoke(id);
+        audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.EPETITION_MEMBER, "회원번호 " + id, "공동인증서 해지 " + client(clientIp));
+        return ok(out);
+    }
+
+    @GetMapping("/cert-forms")
+    public ResponseEntity<Map<String, Object>> certForms() {
+        return ok(npki.forms());
+    }
+
+    @PostMapping("/members/{id:\\d+}/certs")
+    public ResponseEntity<Map<String, Object>> issueCert(@PathVariable long id, @RequestBody(required = false) CitizenCertService.IssueRequest req,
+                                                         @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
+        members.get(id);
+        Map<String, Object> out = npki.issue(id, req);
+        audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.CERT_ISSUE, "증명서 " + out.get("issueNo"), "인터넷 발급 회원번호 " + id + " " + client(clientIp));
+        return ok(out);
+    }
+
+    @GetMapping("/members/{id:\\d+}/certs")
+    public ResponseEntity<Map<String, Object>> issuedCerts(@PathVariable long id) {
+        members.get(id);
+        return ok(npki.issued(id));
+    }
+
+    @GetMapping("/members/{id:\\d+}/certs/{no}")
+    public ResponseEntity<Map<String, Object>> issuedCert(@PathVariable long id, @PathVariable String no,
+                                                          @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
+        members.get(id);
+        Map<String, Object> out = npki.issuedPdf(id, no);
+        audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.CERT_ISSUE, "증명서 " + out.get("issueNo"), "다시 내려받기 회원번호 " + id + " " + client(clientIp));
+        return ok(out);
+    }
+
+    public record VerifyRequest(String issueNo, String regNo) {}
+
+    @PostMapping("/certs/verify")
+    public ResponseEntity<Map<String, Object>> verifyCert(@RequestBody(required = false) VerifyRequest req,
+                                                          @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
+        Map<String, Object> out = npki.verify(req == null ? null : req.issueNo(), req == null ? null : req.regNo());
+        audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.CERT_VERIFY, "진위확인 " + out.get("issueNo"),
+                (Boolean.TRUE.equals(out.get("found")) ? "있음" : "없음") + (Boolean.TRUE.equals(out.get("regNoMatched")) ? " 원본대조" : "") + " " + client(clientIp));
+        return ok(out);
+    }
+
     @ExceptionHandler(EPetitionService.Problem.class)
     public ResponseEntity<Map<String, Object>> problem(EPetitionService.Problem p) {
         Map<String, Object> body = new LinkedHashMap<>();

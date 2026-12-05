@@ -15,7 +15,7 @@ import egovframework.haengjeongnuli.civil.service.PersonVO;
 public interface PersonRegMapper {
 
     String COLS = "PERSON_ID, REG_NO, NAME, NAME_HANJA, SEX, BIRTH_DATE, BIRTH_PLACE, BON, BASE_PLACE, ADDRESS, HOUSEHOLD_ID, RELATION, "
-            + "FATHER_ID, MOTHER_ID, SPOUSE_ID, REG_REASON, FROM_ORG, REPORT_DATE, REPORTER, STATUS, DEATH_DATE, REGISTERED_BY, REGISTERED_AT";
+            + "FATHER_ID, MOTHER_ID, SPOUSE_ID, REG_REASON, FROM_ORG, REPORT_DATE, REPORTER, STATUS, DEATH_DATE, REGISTERED_BY, REGISTERED_AT, REMARK";
 
     @Select("SELECT SEQ_PERSON_REG.NEXTVAL FROM DUAL")
     long nextId();
@@ -25,7 +25,7 @@ public interface PersonRegMapper {
 
     @Insert("INSERT INTO PERSON_REG (" + COLS + ") VALUES (#{personId}, #{regNo}, #{name}, #{nameHanja}, #{sex}, #{birthDate}, "
             + "#{birthPlace}, #{bon}, #{basePlace}, #{address}, #{householdId}, #{relation}, #{fatherId}, #{motherId}, #{spouseId}, "
-            + "#{regReason}, #{fromOrg}, #{reportDate}, #{reporter}, #{status}, #{deathDate}, #{registeredBy}, #{registeredAt})")
+            + "#{regReason}, #{fromOrg}, #{reportDate}, #{reporter}, #{status}, #{deathDate}, #{registeredBy}, #{registeredAt}, #{remark})")
     void insert(PersonVO v);
 
     @Select("SELECT " + COLS + " FROM PERSON_REG WHERE PERSON_ID = #{id}")
@@ -52,6 +52,9 @@ public interface PersonRegMapper {
 
     @Update("UPDATE PERSON_REG SET SPOUSE_ID = #{spouseId} WHERE PERSON_ID = #{personId}")
     void updateSpouse(@Param("personId") long personId, @Param("spouseId") Long spouseId);
+
+    @Update("UPDATE PERSON_REG SET REMARK = #{remark} WHERE PERSON_ID = #{id}")
+    void updateRemark(@org.apache.ibatis.annotations.Param("id") long id, @org.apache.ibatis.annotations.Param("remark") String remark);
 
     @Update("UPDATE PERSON_REG SET STATUS = 'DEAD', DEATH_DATE = #{d} WHERE PERSON_ID = #{id}")
     void markDead(@Param("id") long id, @Param("d") java.time.LocalDate d);

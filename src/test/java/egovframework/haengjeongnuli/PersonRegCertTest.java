@@ -130,11 +130,15 @@ class PersonRegCertTest {
                 .contains(baby.getRegNo()).contains("누리아빠").contains("증명서 발급");
         assertThat(TestUsers.mvcAs(ctx, TestUsers.general()).perform(get("/civil/persons")).andReturn().getResponse().getStatus()).isEqualTo(403);
 
+        assertThat(mvc.perform(post("/civil/persons/" + father.getPersonId() + "/remark").param("remark", "병역: 육군 병장 만기전역"))
+                .andReturn().getResponse().getStatus()).isEqualTo(302);
+        assertThat(persons.remark(baby.getPersonId(), "장애: 경증 시각", me).ok()).isTrue();
+        assertThat(persons.get(father.getPersonId()).getRemark()).isEqualTo("병역: 육군 병장 만기전역");
         String[][] cases = {
             {"가족관계기록부(일반)", "누리아빠(累理)", "누리엄마", "누리아기", "배우자", "자녀"},
             {"기본증명서(일반)", "누리아기", "부 누리아빠", "[출생장소]", baby.getRegNo()},
-            {"기본등록표(등본)", "누리아빠(累理)", "가상광역시 새주소로 77", "누리아기", "세대원"},
-            {"기본등록표(초본)", "가상특별시 누리구 행정로 1", "가상광역시 새주소로 77", "전입", "용도 및 목적: 금융기관 제출"},
+            {"기본등록표(등본)", "누리아빠(累理)", "가상광역시 새주소로 77", "누리아기", "세대원", "병역: 육군 병장 만기전역"},
+            {"기본등록표(초본)", "가상특별시 누리구 행정로 1", "가상광역시 새주소로 77", "전입", "용도 및 목적: 금융기관 제출", "장애: 경증 시각"},
         };
         for (String[] c : cases) {
             HwpFormVO f = forms.list(true).stream().filter(x -> c[0].equals(x.getName())).findFirst().orElseThrow();

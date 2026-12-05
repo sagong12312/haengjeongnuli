@@ -115,6 +115,7 @@ public class PersonRegController {
         model.addAttribute("household", p.getHouseholdId() == null ? java.util.List.of() : persons.household(p.getHouseholdId()));
         model.addAttribute("head", p.getHouseholdId() == null ? null : persons.get(p.getHouseholdId()));
         model.addAttribute("history", persons.history(id));
+        model.addAttribute("npkiLink", npki.linkOfPerson(id));
         model.addAttribute("relations", PersonRegService.RELATIONS);
         model.addAttribute("forms", docs.certForms());
         return "civil/person-view";
@@ -139,6 +140,48 @@ public class PersonRegController {
         PersonRegService.Result r = persons.marry(id, spouseRegNo, date, me);
         if (r.ok()) audit.record(AuditAction.PERSON_REG, "행정등록부 " + id, "혼인");
         ra.addFlashAttribute("message", r.message());
+        return "redirect:/civil/persons/" + id;
+    }
+
+    @PostMapping("/civil/persons/{id:\\d+}/remark")
+    public String remark(@AuthenticationPrincipal LoginUser me, @PathVariable long id, @RequestParam(required = false) String remark,
+                         RedirectAttributes ra) {
+        guard(me);
+        PersonRegService.Result r = persons.remark(id, remark, me);
+        if (r.ok()) audit.record(AuditAction.PERSON_REG, "행정등록부 " + id, "기타 행정 참고 사항");
+        ra.addFlashAttribute("message", r.message());
+        return "redirect:/civil/persons/" + id;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.epetition.CitizenCertService npki;
+
+    /** 창구: 신분증으로 본인 확인 뒤 전자민원 공동인증서 연결코드(1회용, 24시간)를 만든다. 코드는 이 화면에 한 번만 보인다 */
+    @PostMapping("/civil/persons/{id:\\d+}/npki-code")
+    public String npkiCode(@AuthenticationPrincipal LoginUser me, @PathVariable long id,
+                           @RequestParam(required = false) String idChecked, @RequestParam(required = false) String consent,
+                           RedirectAttributes ra) {
+        guard(me);
+        if (idChecked == null || consent == null) {
+            ra.addFlashAttribute("message", "신분증 확인과 개인정보 수집·이용 동의서(서면) 받음을 모두 체크하세요.");
+            return "redirect:/civil/persons/" + id;
+        }
+        try {
+            String code = npki.issueCode(id, me);
+            audit.record(AuditAction.PERSON_REG, "행정등록부 " + id, "공동인증서 연결코드 발급 (신분증 확인·서면 동의)");
+            ra.addFlashAttribute("npkiCode", code);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("message", e.getMessage());
+        }
+        return "redirect:/civil/persons/" + id;
+    }
+
+    @PostMapping("/civil/persons/{id:\\d+}/npki-unlink")
+    public String npkiUnlink(@AuthenticationPrincipal LoginUser me, @PathVariable long id, RedirectAttributes ra) {
+        guard(me);
+        boolean done = npki.unlinkPerson(id, me);
+        if (done) audit.record(AuditAction.PERSON_REG, "행정등록부 " + id, "공동인증서 연결 해지");
+        ra.addFlashAttribute("message", done ? "공동인증서 연결을 끊었습니다." : "연결된 공동인증서가 없습니다.");
         return "redirect:/civil/persons/" + id;
     }
 

@@ -85,4 +85,9 @@ public class CertIssueVO {
     public void setIssuedName(String issuedName) { this.issuedName = issuedName; }
     public LocalDateTime getIssuedAt() { return issuedAt; }
     public void setIssuedAt(LocalDateTime issuedAt) { this.issuedAt = issuedAt; }
+
+    /** 전자민원 회원이 인터넷으로 발급받았으면 회원번호 */
+    private Long memberId;
+    public Long getMemberId() { return memberId; }
+    public void setMemberId(Long v) { this.memberId = v; }
 }

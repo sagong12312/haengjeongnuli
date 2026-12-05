@@ -62,6 +62,11 @@ public class CertDocService {
         }
     }
 
+    /** 회원이 인터넷으로 발급받은 증명서 */
+    public List<CertIssueVO> memberIssued(long memberId) {
+        return certs.byMember(memberId);
+    }
+
     public boolean hasPdf(String issueNo) {
         return issueNo != null && NO.matcher(issueNo).matches() && java.nio.file.Files.exists(store.resolve(issueNo + ".pdf"));
     }
@@ -97,7 +102,28 @@ public class CertDocService {
         if (p.isDead() && (kind == Kind.FULL)) return Issued.fail("사망으로 정리된 사람은 등본을 발급할 수 없습니다. 초본·기본증명서를 쓰세요.");
         CertService.Result r = certs.issueDoc(f.getName(), applicantName, applicantType, purpose, idChecked, p.getRegNo(), me);
         if (!r.ok()) return Issued.fail(r.message());
-        CertDocWriter.Sheet s = sheet(kind, p, r.issueNo(), applicantName.trim(), purpose.trim(), me);
+        CertDocWriter.Sheet s = sheet(kind, p, r.issueNo(), applicantName.trim(), purpose.trim(), me.getUserName(), me.getExtension());
+        return fill(f, p, kind, s, r);
+    }
+
+    /**
+     * 전자민원(인터넷) 본인 발급: 회원 인증서 서명을 확인한 뒤 부른다. 신청인은 본인, 수수료 없음, 담당자 칸은 '전자민원(인터넷 발급)'.
+     */
+    @Transactional
+    public Issued issueOnline(long formId, long personId, String purpose, long memberId) {
+        HwpFormVO f = forms.get(formId);
+        if (f == null || !f.isInUse() || !"증명".equals(f.getCategory())) return Issued.fail("증명서 종류를 고르세요.");
+        PersonVO p = persons.get(personId);
+        if (p == null) return Issued.fail("인증서에 연결된 행정등록부 기록이 없습니다.");
+        Kind kind = kind(f.getName());
+        if (p.isDead()) return Issued.fail("사망으로 정리된 기록은 인터넷으로 발급할 수 없습니다.");
+        CertService.Result r = certs.issueOnline(f.getName(), p.getName(), purpose, p.getRegNo(), memberId);
+        if (!r.ok()) return Issued.fail(r.message());
+        CertDocWriter.Sheet s = sheet(kind, p, r.issueNo(), p.getName(), purpose.trim(), "전자민원(인터넷 발급)", "");
+        return fill(f, p, kind, s, r);
+    }
+
+    private Issued fill(HwpFormVO f, PersonVO p, Kind kind, CertDocWriter.Sheet s, CertService.Result r) {
         byte[] bytes;
         byte[] pdf;
         try (InputStream in = forms.open(f)) {
@@ -125,6 +151,12 @@ public class CertDocService {
         };
     }
 
+    /** 기본등록표 '기타 행정 참고 사항': 행정등록부에 적은 그대로 (줄바꿈은 줄로). 없으면 빈칸 */
+    static List<String> remarks(PersonVO p) {
+        if (p.getRemark() == null || p.getRemark().isBlank()) return List.of("");
+        return List.of(p.getRemark().split("\n"));
+    }
+
     private static String d(LocalDate x) { return x == null ? "" : x.format(ISO); }
     private static String ko(LocalDate x) { return x == null ? "" : x.format(KO); }
     private static String nz(String s) { return s == null ? "" : s; }
@@ -143,7 +175,7 @@ public class CertDocService {
         return last;
     }
 
-    CertDocWriter.Sheet sheet(Kind kind, PersonVO p, String issueNo, String applicant, String purpose, LoginUser me) {
+    CertDocWriter.Sheet sheet(Kind kind, PersonVO p, String issueNo, String applicant, String purpose, String staffName, String staffTel) {
         CertDocWriter.Sheet s = new CertDocWriter.Sheet();
         LocalDateTime now = LocalDateTime.now();
         String orgName = org.get("orgName", "");
@@ -173,14 +205,14 @@ public class CertDocService {
         s.values.put("발급기관", orgName);
         s.values.put("신청인", applicant);
         s.values.put("용도", purpose);
-        s.values.put("담당자", me.getUserName());
-        s.values.put("담당자전화", nz(me.getExtension()));
+        s.values.put("담당자", staffName);
+        s.values.put("담당자전화", nz(staffTel));
 
         s.label("등록기준지", List.of(List.of(p.getBasePlace())));
         s.label("성명(한자)", List.of(List.of(subject.getFullName())));
         s.label("행정등록번호", List.of(List.of(subject.getRegNo())));
         s.prefixes.put("문서확인번호:", "문서확인번호: " + issueNo);
-        s.prefixes.put("담당자:", "담당자: " + me.getUserName() + "     전화: " + nz(me.getExtension()));
+        s.prefixes.put("담당자:", "담당자: " + staffName + "     전화: " + nz(staffTel));
         s.prefixes.put("신청인:", "신청인: " + applicant + "(" + d(s.issueDate) + ")");
         s.prefixes.put("용도 및 목적:", "용도 및 목적: " + purpose);
         s.prefixes.put("발급시각", "발급시각 : " + now.format(DateTimeFormatter.ofPattern("HH시 mm분")));
@@ -201,6 +233,8 @@ public class CertDocService {
                 s.prefixes.put("[신고인]", "[신고인]  " + ("이관".equals(p.getRegReason()) ? "이관 (" + nz(p.getFromOrg()) + ")" : nz(p.getReporter())));
             }
             case FULL -> {
+                s.label("기타 행정 참고 사항", List.of(remarks(subject)));
+                s.note = null; // 문서확인번호는 머리말에
                 PersonHistVO hm = lastMove(subject);
                 s.label("현주소:", List.of(List.of(subject.getAddress()),
                         List.of(hm == null ? "" : d(hm.getEventDate()), ""),
@@ -217,6 +251,8 @@ public class CertDocService {
                 }
             }
             case ABSTRACT -> {
+                s.label("기타 행정 참고 사항", List.of(remarks(p)));
+                s.note = null;
                 int no = 1;
                 for (PersonHistVO h : persons.history(p.getPersonId())) {
                     if (h.getAddress() == null) continue;

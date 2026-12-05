@@ -28,6 +28,10 @@ public class PersonVO {
     private LocalDate deathDate;
     private String registeredBy;
     private LocalDateTime registeredAt;
+    /** 기타 행정 참고 사항 (병역·장애 등). 기본등록표의 같은 이름 칸에 그대로 적는다 */
+    private String remark;
+    public String getRemark() { return remark; }
+    public void setRemark(String v) { this.remark = v; }
 
     public String getSexLabel() { return "M".equals(sex) ? "남" : "F".equals(sex) ? "여" : ""; }
     /** 홍길동(洪吉洞) */

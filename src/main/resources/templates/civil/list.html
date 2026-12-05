@@ -14,6 +14,7 @@
       <a th:if="${loginUser.counterStaff or loginUser.admin}" th:href="@{/civil/certs}">증명 발급대장</a>
       <a th:if="${loginUser.counterStaff or loginUser.admin}" th:href="@{/civil/certs/doc}">증명서 발급</a>
       <a th:if="${loginUser.counterStaff or loginUser.admin}" th:href="@{/civil/persons}">행정등록부</a>
+      <a th:if="${loginUser.counterStaff or loginUser.admin}" th:href="@{/civil/counter-forms}">창구 서식</a>
       <a th:href="@{/civil/certs/verify}">진위확인</a>
     </div>
     <a th:if="${loginUser.counterStaff}" class="btn btn-primary" th:href="@{/civil/new}">

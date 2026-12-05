@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('창구 서식')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › 창구 서식</span><h1>창구 서식</h1></div>
+  <p class="hint">빈 서식을 A4 용지에 인쇄해 씁니다. 작은 서식은 A4 한 장에 2·4·8장이 찍히니 점선을 따라 잘라 쓰세요.
+    개인정보 동의 문구는 전자민원 화면과 같습니다. 기관명·대표 전화·전자민원 주소는 <a th:href="@{/admin/org}">기관 설정</a>에서 바꿉니다.</p>
+  <div class="panel" style="gap:0;">
+    <table class="table">
+      <thead><tr><th>서식</th><th>쓰는 곳</th><th>인쇄</th></tr></thead>
+      <tbody>
+        <tr th:each="f : ${forms}">
+          <td><strong th:text="${f.name()}">서식</strong></td>
+          <td th:text="${f.desc()}">설명</td>
+          <td style="white-space:nowrap;">
+            <a th:each="k : ${f.layouts()}" class="btn btn-outline" style="margin:2px;" target="_blank"
+               th:href="@{/civil/counter-forms/print(form=${f.id()}, n=${k})}"
+               th:text="${k == 1} ? 'A4 1장' : ('A4에 ' + ${k} + '장')">A4</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

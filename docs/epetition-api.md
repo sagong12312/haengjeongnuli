@@ -315,6 +315,26 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 - **휴대폰·태블릿은 PC 용 프로그램을 설치할 수 없으므로 강제 항목으로 막지 않습니다.**
 - 정부 방침은 공공 누리집에서 플러그인을 걷어 내고 보안 프로그램 설치를 이용자가 고르게 하는 것이므로, 민원인에게는 되도록 권고로 둡니다.
 
+## 5-1. 공동인증서(NPKI)·증명서 인터넷 발급·문서 진위확인
+
+국민이 가진 **공동인증서 파일(signCert.der + signPri.key)** 을 브라우저(WebCrypto + `public/npki.js`)에서 열어 서명합니다.
+개인키와 인증서 비밀번호는 브라우저 밖으로 나가지 않고, 전자민원·행정누리는 **인증서(공개 정보)와 서명 값**만 받습니다.
+지원하는 개인키 암호: KISA 규격 PBES1(seedCBCWithSHA1·seedCBC), PBES2(PBKDF2 + SEED-CBC). 서명: RSA PKCS#1 v1.5 + SHA-256.
+
+| 요청 | 설명 |
+|---|---|
+| `POST /members/{id}/npki/challenge` `{purpose: register\|issue}` | 서명할 1회용 값(5분) |
+| `POST /members/{id}/npki` `{regNo, code, cert, signature, consent:true}` | 창구 연결코드 + 서명으로 인증서 연결. 서명 문장 `HJN-NPKI\|register\|{회원번호}\|{행정등록번호}\|{1회용 값}` |
+| `GET /members/{id}/npki` · `POST /members/{id}/npki/revoke` | 연결 상태 · 연결 끊기 |
+| `GET /cert-forms` | 발급할 수 있는 증명서와 **개인정보 동의 문구**(`consents`, 창구 종이 동의서와 같은 문구) |
+| `POST /members/{id}/certs` `{formId, purpose, cert, signature, consent:true}` | 본인 증명서 PDF 바로 발급(`pdf` base64). 서명 문장 `HJN-NPKI\|issue\|{회원번호}\|{formId}\|{용도}\|{1회용 값}` |
+| `GET /members/{id}/certs` · `GET /members/{id}/certs/{문서확인번호}` | 내 발급 목록 · PDF 다시 받기 |
+| `POST /certs/verify` `{issueNo, regNo?}` | 문서 진위확인. 행정등록번호까지 맞으면 보관된 원본 PDF도 돌려줌 |
+
+- 묶는 방법: 창구 직원이 신분증으로 본인을 확인하고 서면 동의를 받은 뒤 행정등록부 화면에서 **연결코드**(8자리, 24시간, 한 번, 5번 틀리면 못 씀)를 만들어 줍니다. 인증서 소유자 이름(CN)이 행정등록부 이름과 같아야 연결됩니다.
+- 공인 루트 확인: `haengjeongnuli.npki.trust-dir` 에 최상위인증기관·공인인증기관 인증서(.der/.cer/.crt)를 두면 인증서 경로를 검증합니다. 비워 두면 창구 연결코드로만 묶습니다. 폐지 여부(OCSP·CRL)는 인증기관 서버에 닿아야 하므로 확인하지 않습니다.
+- 주민등록번호를 쓰지 않으므로 인증서의 VID(식별번호 확인) 대조는 하지 않습니다.
+
 ## 6. 전자민원 쪽에서 지켜야 할 것
 
 1. **HTTPS만** 씁니다. HSTS를 켜고, 쿠키에 Secure·HttpOnly·SameSite를 설정합니다. 같은 PC가 아닌 곳에서 `http://`로 오면 받지 않습니다(이 서버가 인증서로 켜졌거나 앞단 프록시가 HTTPS를 받을 때만 `https://`로 넘김).
@@ -329,6 +349,6 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 ## 7. 아직 없는 것 (필요하면 행정누리 쪽에 요청)
 
 - **법정민원 신청**: 구비서류와 수수료가 있어 정부24 연계 대상입니다.
-- **본인확인**(휴대폰·공동인증): 행정누리는 본인확인 결과를 받지 않습니다. 회원도 실명 확인 없이 가입합니다. 붙이게 되면 확인 결과(CI 등)를 넘길 필드를 협의해야 합니다.
+- **본인확인**(휴대폰): 행정누리는 휴대폰 본인확인 결과를 받지 않습니다. 공동인증서는 5-1의 증명서 발급에만 씁니다. 회원도 실명 확인 없이 가입합니다. 붙이게 되면 확인 결과(CI 등)를 넘길 필드를 협의해야 합니다.
 - **회원 아이디·비밀번호 찾기**: 본인확인 수단이 없어 인터넷으로는 못 합니다. 기관에 문의하게 안내합니다.
 - **조회 비밀번호 재설정**: 민원인이 기관에 연락하면, 직원이 행정누리 민원 상세에서 본인을 확인한 뒤 새 임시 비밀번호(영문 6 + 숫자 4)를 만들어 알려 줍니다(잠금도 풀림). 인터넷으로 스스로 재설정하는 기능은 없습니다(본인확인 수단이 없어서).

@@ -295,6 +295,19 @@ public class PersonRegService {
         return new Result(true, p.getName() + " 사망을 기록했습니다.", id);
     }
 
+    /** 기타 행정 참고 사항(병역·장애 등) 고치기. 빈칸이면 지운다 */
+    @org.springframework.transaction.annotation.Transactional
+    public Result remark(long id, String remark, LoginUser me) {
+        if (!canUse(me)) return Result.fail("창구 직원·관리자만 할 수 있습니다.");
+        PersonVO p = get(id);
+        if (p == null) return Result.fail("없는 사람입니다.");
+        String r = remark == null || remark.isBlank() ? null : remark.trim().replace("\r", "");
+        if (r != null && r.length() > 500) return Result.fail("기타 행정 참고 사항은 500자까지 적을 수 있습니다.");
+        mapper.updateRemark(id, r);
+        hist(p, "참고사항", null, LocalDate.now(), LocalDate.now(), r == null ? "참고사항 지움" : (r.length() > 250 ? r.substring(0, 250) + "…" : r), me);
+        return new Result(true, p.getName() + "의 기타 행정 참고 사항을 저장했습니다.", id);
+    }
+
     /** 가족(부·모·배우자·자녀) */
     public List<PersonVO[]> family(PersonVO p) {
         List<PersonVO[]> out = new ArrayList<>();

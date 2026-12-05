@@ -135,4 +135,37 @@ public class CertService {
         mapper.insert(v);
         return new Result(true, String.format("발급했습니다. 문서확인번호 %s, 수수료 %,d원", v.getIssueNo(), fee), v.getIssueNo());
     }
+
+    /** 전자민원(인터넷) 본인 발급 기록: 신청인 본인, 수수료 0 (인터넷 발급 면제), 발급자 EPETITION */
+    @org.springframework.transaction.annotation.Transactional
+    public Result issueOnline(String certType, String name, String purpose, String regNo, long memberId) {
+        String type = certType == null ? "" : certType.trim();
+        if (type.isEmpty() || type.length() > 50) return new Result(false, "증명서 종류를 고르세요.", null);
+        if (purpose == null || purpose.isBlank() || purpose.trim().length() > 200) return new Result(false, "용도를 200자 이내로 적어 주세요.", null);
+        LocalDateTime now = LocalDateTime.now();
+        CertIssueVO v = new CertIssueVO();
+        v.setIssueId(mapper.nextId());
+        v.setIssueYear(now.getYear());
+        v.setIssueNo(now.getYear() + "-" + String.format("%06d", v.getIssueId()));
+        v.setCertType(type);
+        v.setApplicantName(name);
+        v.setApplicantType("본인");
+        v.setPurpose(purpose.trim());
+        v.setCopies(1);
+        v.setFee(0);
+        v.setExemptReason("인터넷 발급");
+        v.setIdCheckedYn("Y");
+        v.setDeptName(null);
+        v.setIssuedBy("EPETITION");
+        v.setIssuedName("전자민원(인터넷)");
+        v.setIssuedAt(now);
+        v.setRegNo(regNo);
+        v.setMemberId(memberId);
+        mapper.insert(v);
+        return new Result(true, "발급했습니다. 문서확인번호 " + v.getIssueNo(), v.getIssueNo());
+    }
+
+    public java.util.List<CertIssueVO> byMember(long memberId) {
+        return mapper.selectByMember(memberId);
+    }
 }

@@ -26,6 +26,7 @@ public class OrgService {
         FIELDS.put("phone", new Object[] {"대표 전화", 30});
         FIELDS.put("fax", new Object[] {"팩스", 30});
         FIELDS.put("contact", new Object[] {"시스템 문의처", 100});
+        FIELDS.put("epetitionUrl", new Object[] {"전자민원 주소 (창구 안내 쪽지에 인쇄)", 200});
     }
     /** 관인 이미지 파일 (FileStorage 저장 이름) */
     public static final String SEAL_FILE = "sealFile";
