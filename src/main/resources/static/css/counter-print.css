@@ -52,7 +52,7 @@ td.sign { text-align: right; color: #555; }
 .codebox { display: flex; justify-content: center; gap: .4em; margin: .4em 0; font-size: 1.6em; font-weight: 700; }
 .codebox span { display: inline-block; width: 1.25em; height: 1.5em; border: 0.3mm solid #000; }
 .codebox b { align-self: center; }
-ol.steps { margin: .3em 0; padding-left: 1.3em; line-height: 1.45; }
+ol.steps, ul.steps { margin: .3em 0; padding-left: 1.3em; line-height: 1.45; }
 .lines div { border-bottom: 0.2mm solid #999; height: 1.7em; }
 .org { text-align: center; color: #333; margin: -.3em 0 .6em; }
 .warn { font-weight: 700; }
@@ -66,3 +66,5 @@ ol.steps { margin: .3em 0; padding-left: 1.3em; line-height: 1.45; }
 @media screen and (max-width: 900px) {
   .page { zoom: .45; }
 }
+.codebox.c12 { font-size: 1.25em; gap: .3em; }
+.n1 .poster { font-size: 1.32em; } .n1 .poster h1 { font-size: 1.9em; } .n1 .poster h2 { margin-top: 1em; }

@@ -120,7 +120,7 @@
         <ol class="steps">
           <li>전자민원<th:block th:if="${!#strings.isEmpty(epetitionUrl)}"> (<span th:text="${epetitionUrl}">주소</span>)</th:block>에 로그인 → <b>공동인증서</b></li>
           <li>행정등록번호와 연결코드를 넣고 개인정보 수집·이용에 동의</li>
-          <li>인증서 파일(signCert.der·signPri.key)을 고르고 인증서 비밀번호 입력 → 연결</li>
+          <li>인증서 목록에서 내 인증서를 고르고 인증서 비밀번호 입력 → 연결 (목록이 비면 'PC에서 인증서 찾기')</li>
           <li><b>증명서 발급</b>에서 바로 발급·출력</li>
         </ol>
         <p class="foot"><span class="warn">코드와 인증서 비밀번호는 아무에게도 알려 주지 마세요.</span>
@@ -165,6 +165,111 @@
         </table>
         <div class="lines"><div></div><div></div><div></div></div>
         <p class="foot" style="text-align:right">받은 사람 ____________</p>
+      </th:block>
+
+      <!-- ===================================================== 휴대폰으로 인증서 옮기기 안내 -->
+      <th:block th:if="${f.id() == 'xfer-slip'}">
+        <h1 class="small">휴대폰으로 공동인증서 옮기기</h1>
+        <p>PC에 있는 공동인증서를 휴대폰 전자민원<th:block th:if="${!#strings.isEmpty(epetitionUrl)}"> (<span th:text="${epetitionUrl}">주소</span>)</th:block>에서 쓰는 방법입니다. <b>PC와 휴대폰 모두 같은 아이디로 로그인</b>하세요.</p>
+        <ol class="steps">
+          <li><b>휴대폰</b>: 증명서 발급 → <b>휴대폰: PC에서 가져오기</b> → <b>인증번호 받기</b></li>
+          <li>휴대폰에 12자리 인증번호가 나옵니다 (3분 동안)</li>
+          <li><b>PC</b>: 같은 화면을 열고 보낼 인증서를 고른 뒤 인증번호 12자리 입력 → 보내기</li>
+          <li>휴대폰에 "저장했습니다"가 나오면 끝. 이제 휴대폰에서 목록에서 골라 발급</li>
+        </ol>
+        <div class="codebox c12"><span></span><span></span><span></span><span></span><b>-</b><span></span><span></span><span></span><span></span><b>-</b><span></span><span></span><span></span><span></span></div>
+        <p class="foot"><span class="warn">인증번호·인증서 비밀번호는 직원에게도 알려 주지 마세요. 인증서는 암호화되어 두 기기 사이에서만 풀립니다.</span>
+          <th:block th:text="${orgName} + (${!#strings.isEmpty(orgTel)} ? ' · 문의 ' + ${orgTel} : '')">기관</th:block></p>
+      </th:block>
+
+      <!-- ===================================================== 공동인증서 연결 해지 신청서 -->
+      <th:block th:if="${f.id() == 'npki-unlink'}">
+        <h1>공동인증서 연결 해지 신청서</h1>
+        <table>
+          <tr><th rowspan="3">신청인</th><th>성명</th><td></td><th>연락처</th><td></td></tr>
+          <tr><th>행정등록번호</th><td colspan="3"></td></tr>
+          <tr><th>전자민원 아이디</th><td colspan="3"></td></tr>
+          <tr><th colspan="2">해지 사유</th><td colspan="3" class="opts">
+            <span><i class="box"></i>인증서 분실·도난</span><span><i class="box"></i>인증서 비밀번호 노출</span><br>
+            <span><i class="box"></i>새 인증서로 바꿈</span><span><i class="box"></i>전자민원 더 이상 안 씀</span><span><i class="box"></i>기타 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span></td></tr>
+          <tr><th colspan="2">새 연결코드</th><td colspan="3" class="opts">
+            <span><i class="box"></i>필요함 (해지 후 새 인증서 연결)</span><span><i class="box"></i>필요 없음</span></td></tr>
+        </table>
+        <p style="margin-top:.8em">위와 같이 전자민원에 연결한 공동인증서의 연결 해지를 신청합니다.</p>
+        <ul class="steps">
+          <li>해지하면 그 인증서로는 전자민원에서 증명서를 발급할 수 없습니다. 이미 발급한 증명서는 그대로 유효합니다.</li>
+          <li>분실·도난이면 인증서를 발급한 은행·인증기관에도 <b>폐지 신청</b>을 하세요. 폐지된 인증서는 전자민원에서도 거절됩니다.</li>
+        </ul>
+        <p class="date">년&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일</p>
+        <p class="signline">신청인 <span class="line"></span>(서명 또는 인)</p>
+        <p class="to" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+        <table class="staff">
+          <tr><th>신분증 확인</th><td><i class="box"></i>확인</td><th>해지 처리일</th><td></td></tr>
+          <tr><th>새 연결코드 발급</th><td><i class="box"></i>발급 <i class="box"></i>안 함</td><th>담당자</th><td class="sign">(인)</td></tr>
+        </table>
+        <p class="foot">해지는 행정누리 → 행정등록부 → 해당 사람 → '전자민원 공동인증서'에서 처리합니다.</p>
+      </th:block>
+
+      <!-- ===================================================== 개인정보 열람·정정·삭제·처리정지 요구서 -->
+      <th:block th:if="${f.id() == 'privacy-request'}">
+        <h1 style="font-size:1.35em">개인정보 [ ]열람 [ ]정정·삭제 [ ]처리정지 요구서</h1>
+        <table>
+          <tr><th>접수번호</th><td></td><th>접수일</th><td></td><th>처리기간</th><td>10일 이내</td></tr>
+        </table>
+        <table style="margin-top:.5em">
+          <tr><th rowspan="3">정보주체</th><th>성명</th><td></td><th>전화번호</th><td></td></tr>
+          <tr><th>생년월일</th><td colspan="3"></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+          <tr><th rowspan="3">대리인<br><small>(대리인이 요구할 때)</small></th><th>성명</th><td></td><th>전화번호</th><td></td></tr>
+          <tr><th>생년월일</th><td></td><th>정보주체와 관계</th><td></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+        </table>
+        <h2>요구 내용 (해당하는 곳에 표시하고 구체적으로 적어 주세요)</h2>
+        <table class="notice">
+          <tr><th><i class="box"></i>열람<br><small>제35조</small></th><td class="opts">
+            <span><i class="box"></i>개인정보 항목·내용</span><span><i class="box"></i>수집·이용 목적</span><span><i class="box"></i>보유·이용 기간</span><br>
+            <span><i class="box"></i>제3자 제공 현황</span><span><i class="box"></i>처리에 동의한 사실·내용</span></td></tr>
+          <tr><th><i class="box"></i>정정·삭제<br><small>제36조</small></th><td class="tall">고칠(지울) 내용:</td></tr>
+          <tr><th><i class="box"></i>처리정지<br><small>제37조</small></th><td class="tall">정지할 처리와 이유:</td></tr>
+        </table>
+        <p style="margin-top:.6em">「개인정보 보호법」 제35조·제36조·제37조에 따라 위와 같이 요구합니다.</p>
+        <p class="date">년&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일</p>
+        <p class="signline">요구인 <span class="line"></span>(서명 또는 인)</p>
+        <p class="to" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+        <table class="staff">
+          <tr><th>본인·대리인 확인</th><td><i class="box"></i>신분증 <i class="box"></i>위임장</td><th>담당자</th><td class="sign">(인)</td></tr>
+        </table>
+        <p class="foot">대리인은 위임장과 정보주체 신분증 사본을 함께 내 주세요. 처리 결과는 10일 이내에 알려 드립니다 (연장·거절 시 사유와 이의제기 방법 안내).<br>
+          서식 구성: 개인정보 처리 방법에 관한 고시 별지 제8호 서식 참고. 기관 고유 서식이 있으면 그것을 쓰세요.</p>
+      </th:block>
+
+      <!-- ===================================================== 전자민원 이용 안내문 -->
+      <th:block th:if="${f.id() == 'epetition-guide'}">
+        <div class="poster">
+        <h1>집에서 증명서 발급하세요</h1>
+        <p class="org" th:text="${orgName} + ' 전자민원' + (${!#strings.isEmpty(epetitionUrl)} ? ' · ' + ${epetitionUrl} : '')">기관 전자민원</p>
+        <p style="text-align:center">기본증명서·가족관계증명서 등을 <b>수수료 없이</b> 인터넷으로 발급하고 바로 출력할 수 있습니다.</p>
+        <h2>① 처음 한 번 (창구 방문)</h2>
+        <ol class="steps">
+          <li>전자민원에 회원가입합니다.</li>
+          <li>신분증을 가지고 창구에 오시면 <b>공동인증서 연결코드</b>(8자리, 24시간 유효)를 드립니다.</li>
+          <li>전자민원 → <b>공동인증서</b>에서 행정등록번호·연결코드를 넣고 내 공동인증서로 서명하면 연결됩니다.</li>
+        </ol>
+        <h2>② 그다음부터 (방문 없이)</h2>
+        <ol class="steps">
+          <li>전자민원 → <b>증명서 발급</b>에서 종류·용도를 고릅니다.</li>
+          <li>인증서 목록에서 내 인증서를 고르고 비밀번호를 넣으면 바로 발급됩니다.</li>
+          <li>PDF로 내려받아 출력하거나, 제출할 기관에 <b>문서확인번호</b>를 알려 주면 진위확인을 할 수 있습니다.</li>
+        </ol>
+        <h2>③ 휴대폰에서도</h2>
+        <p>휴대폰 전자민원 → 증명서 발급 → <b>휴대폰: PC에서 가져오기</b>로 PC의 인증서를 옮겨 쓸 수 있습니다.</p>
+        <table class="notice" style="margin-top:.8em">
+          <tr><th>쓸 수 있는 인증서</th><td>은행·인증기관에서 발급한 공동인증서 (RSA 2048비트 이상). 폐지·만료된 인증서는 쓸 수 없습니다.</td></tr>
+          <tr><th>발급 대상</th><td>본인 것만 (가족관계증명서에는 부모·배우자·자녀 정보가 함께 실립니다)</td></tr>
+          <tr><th>주의</th><td>연결코드·인증번호·인증서 비밀번호는 직원에게도 알려 주지 마세요. 공용 PC에서는 '이 브라우저에 저장'을 고르지 마세요.</td></tr>
+        </table>
+        </div>
+        <p class="foot" th:text="'문의: ' + ${orgName} + (${!#strings.isEmpty(orgTel)} ? ' ' + ${orgTel} : '')">문의</p>
       </th:block>
 
     </div>
