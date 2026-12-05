@@ -111,7 +111,7 @@
 
       <!-- 지출품의·지출결의: 문서 종류가 둘 중 하나일 때 -->
       <fieldset id="spend" th:hidden="${approvalForm.kind != '지출결의' and approvalForm.kind != '지출품의'}"
-                style="margin:0; border:2px solid var(--line); border-radius:12px; padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+                style="margin:0; border:2px solid var(--line); border-radius:4px; padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
         <legend style="padding:0 6px; font-size:19px; font-weight:700;">품의·지출 내용</legend>
         <p class="hint" style="margin:0;"><b>지출품의</b>는 물품 구매·용역·공사 등을 하겠다고 결재받는 문서로, 결재가 끝나면 그 금액만큼 예산을 묶어 둡니다(지출원인행위).
           <b>지출결의</b>는 실제로 돈을 지급하는 문서로, 품의를 골라 그 안에서 지급하거나 소액 일상경비는 예산에서 바로 지급합니다.</p>
@@ -173,7 +173,7 @@
       </fieldset>
 
       <!-- 비공개 사유: 부분공개·비공개일 때 -->
-      <fieldset id="restrict" th:hidden="${approvalForm.disclosure == '공개'}" style="margin:0; border:2px solid var(--orange-line); background:#FFF8F0; border-radius:12px; padding:18px 20px; display:flex; flex-direction:column; gap:12px;">
+      <fieldset id="restrict" th:hidden="${approvalForm.disclosure == '공개'}" style="margin:0; border:2px solid var(--orange-line); background:#FFF8F0; border-radius:4px; padding:18px 20px; display:flex; flex-direction:column; gap:12px;">
         <legend style="padding:0 6px; font-size:19px; font-weight:700; color:var(--orange-fg);">비공개 사유 (정보공개법 제9조 제1항, 하나 이상 선택) <span class="req">*</span></legend>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:8px 16px;">
           <label class="check" th:each="r : ${ {'1|제1호 법령상 비밀·비공개','2|제2호 국가안전보장·국방·통일·외교','3|제3호 국민의 생명·신체·재산 및 공공안전','4|제4호 재판·수사 등','5|제5호 업무의 공정한 수행에 현저한 지장','6|제6호 개인정보 (사생활 침해 우려)','7|제7호 법인 등의 경영·영업상 비밀','8|제8호 부동산 투기·매점매석 등 특정인 이익·불이익 우려'} }"
@@ -266,7 +266,7 @@
 <style>
   .step { display:flex; align-items:center; gap:10px; }
   .step + .step::before { content:'→'; color:#8A96A8; font-size:22px; }
-  .step-box { min-width:170px; border:1px solid var(--line); border-radius:12px; overflow:hidden; text-align:center; }
+  .step-box { min-width:170px; border:1px solid var(--line); border-radius:4px; overflow:hidden; text-align:center; }
   .step-role { display:block; background:var(--soft); padding:8px 12px; font-size:17px; font-weight:700; color:var(--text-2); }
   .step-body { padding:14px 12px; display:flex; flex-direction:column; gap:2px; }
   .step-body small { color:var(--text-3); font-size:16px; }

@@ -36,7 +36,7 @@
       </div></li>
     </ol>
     <ul th:if="${#lists.size(doc.lines.?[opinion != null]) > 0}" style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px;">
-      <li th:each="l : ${doc.lines.?[opinion != null]}" style="background:var(--soft); border-radius:10px; padding:12px 16px;"
+      <li th:each="l : ${doc.lines.?[opinion != null]}" style="background:var(--soft); border-radius:4px; padding:12px 16px;"
           th:classappend="${l.status == 'REJECTED'} ? 'reject-note'">
         <b th:text="(${l.proxyActed} ? ${l.actedByName} + '(대결)' : ${l.approverName}) + (${l.status == 'REJECTED'} ? ' 반려 사유' : ' 의견')">의견</b>
         <div style="white-space:pre-wrap; margin-top:4px;" th:text="${l.opinion}">의견</div>
@@ -178,7 +178,7 @@
 <style>
   .step { display:flex; align-items:center; gap:10px; }
   .step + .step::before { content:'→'; color:#8A96A8; font-size:22px; }
-  .step-box { min-width:150px; border:1px solid var(--line); border-radius:12px; overflow:hidden; text-align:center; height:100%; }
+  .step-box { min-width:150px; border:1px solid var(--line); border-radius:4px; overflow:hidden; text-align:center; height:100%; }
   .step-box.now { border:2px solid var(--orange-line); }
   .step-role { background:var(--soft); padding:8px 12px; font-size:17px; font-weight:700; color:var(--text-2); }
   .step-body { padding:12px; display:flex; flex-direction:column; gap:2px; }

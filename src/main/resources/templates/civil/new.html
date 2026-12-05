@@ -148,7 +148,7 @@
           </select>
         </div>
       </div>
-      <fieldset class="consent-box" style="border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
+      <fieldset class="consent-box" style="border:1px solid var(--line); border-radius:4px; padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
         <legend style="font-weight:800; padding:0 6px;">개인정보 동의 (각각 안내하고 따로 받습니다 — 개인정보 보호법 제22조)</legend>
         <label class="check consent-all"><input type="checkbox" data-check-all="consent"> <b>아래 항목에 모두 동의 받음</b> (선택 항목 포함)</label>
         <p style="margin:0; display:flex; flex-wrap:wrap; gap:6px;" th:with="cf=${@hwpFormService.list(true).?[category == '동의서']}">

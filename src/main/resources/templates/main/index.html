@@ -91,11 +91,11 @@
       <section class="panel" aria-labelledby="fav-title" style="padding:22px; gap:12px;">
         <h2 id="fav-title">자주 쓰는 메뉴</h2>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <a th:href="@{/approval/draft}" style="text-decoration:none; border:1px solid var(--input); border-radius:999px; padding:10px 14px;">기안 작성</a>
-          <a th:if="${loginUser.counterStaff}" th:href="@{/civil/new}" style="text-decoration:none; border:1px solid var(--input); border-radius:999px; padding:10px 14px;">민원 접수</a>
-          <a th:href="@{/hr/duty/new(kind='ANNUAL')}" style="text-decoration:none; border:1px solid var(--input); border-radius:999px; padding:10px 14px;">휴가 신청</a>
-          <a th:href="@{/approval/draft(kind='지출결의')}" style="text-decoration:none; border:1px solid var(--input); border-radius:999px; padding:10px 14px;">지출결의</a>
-          <a th:href="@{/finance}" style="text-decoration:none; border:1px solid var(--input); border-radius:999px; padding:10px 14px;">예산 현황</a>
+          <a th:href="@{/approval/draft}" style="text-decoration:none; border:1px solid var(--input); border-radius:4px; padding:10px 14px;">기안 작성</a>
+          <a th:if="${loginUser.counterStaff}" th:href="@{/civil/new}" style="text-decoration:none; border:1px solid var(--input); border-radius:4px; padding:10px 14px;">민원 접수</a>
+          <a th:href="@{/hr/duty/new(kind='ANNUAL')}" style="text-decoration:none; border:1px solid var(--input); border-radius:4px; padding:10px 14px;">휴가 신청</a>
+          <a th:href="@{/approval/draft(kind='지출결의')}" style="text-decoration:none; border:1px solid var(--input); border-radius:4px; padding:10px 14px;">지출결의</a>
+          <a th:href="@{/finance}" style="text-decoration:none; border:1px solid var(--input); border-radius:4px; padding:10px 14px;">예산 현황</a>
         </div>
       </section>
 

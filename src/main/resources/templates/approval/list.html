@@ -28,7 +28,7 @@
     <a th:each="b : ${boxes}" th:href="@{/approval(box=${b.id})}"
        th:attr="aria-current=${b.id == current.id} ? 'page' : null"
        th:style="${b.id == current.id} ? 'border:3px solid var(--brand); box-shadow:0 2px 8px rgba(24,33,46,0.08);' : 'border:1px solid var(--line); padding:20px 22px;'"
-       style="background:#fff; border-radius:14px; padding:18px 20px; display:flex; flex-direction:column; gap:4px; text-decoration:none; color:var(--text);">
+       style="background:#fff; border-radius:6px; padding:18px 20px; display:flex; flex-direction:column; gap:4px; text-decoration:none; color:var(--text);">
       <span style="font-size:19px; font-weight:700;" th:text="${b.label}">결재 대기</span>
       <span style="font-size:32px; font-weight:800;" th:text="${counts[b.id]}">0</span>
       <span style="font-size:16px; color:var(--text-3);" th:text="${b.desc}">내가 결재할 문서</span>

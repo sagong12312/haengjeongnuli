@@ -46,7 +46,7 @@
     </div>
 
     <!-- 첨부파일 -->
-    <fieldset style="margin:0; border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:flex; flex-direction:column; gap:10px;">
+    <fieldset style="margin:0; border:1px solid var(--line); border-radius:4px; padding:16px 18px; display:flex; flex-direction:column; gap:10px;">
       <legend class="field-label" style="padding:0 6px;">첨부파일 <span th:if="${archive}" class="hint" style="font-weight:400;">(하나 이상 있어야 합니다)</span></legend>
       <p th:if="${#lists.isEmpty(post.files)}" class="hint">첨부된 파일이 없습니다.</p>
       <label th:each="f : ${post.files}" class="check" style="font-size:17px;">

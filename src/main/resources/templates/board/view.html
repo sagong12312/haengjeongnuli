@@ -32,7 +32,7 @@
          th:text="${post.content}">본문</div>
 
     <section th:unless="${#lists.isEmpty(post.files)}" aria-label="첨부파일"
-             style="background:var(--soft); border-radius:12px; padding:14px 18px; display:flex; flex-direction:column; gap:6px;">
+             style="background:var(--soft); border-radius:4px; padding:14px 18px; display:flex; flex-direction:column; gap:6px;">
       <span style="font-weight:700;">첨부파일</span>
       <span th:each="f : ${post.files}">
       <a th:href="@{/board/files/{id}(id=${f.fileId})}"

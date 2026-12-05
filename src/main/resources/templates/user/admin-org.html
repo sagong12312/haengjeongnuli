@@ -45,7 +45,7 @@
     <p class="hint" style="margin:0;">기관장 명의 시행문에 찍는 관인의 인영 이미지입니다. 관인대장에 등록된 관인을 스캔한 PNG·JPG(1MB 이하, 배경 투명 권장)를 올리세요.
       바꾸면 앞으로 출력하는 시행문부터 새 이미지가 찍힙니다.</p>
     <div th:if="${hasSeal}" style="display:flex; gap:16px; align-items:center;">
-      <img th:src="@{/org/seal}" alt="등록된 관인" style="width:96px; height:96px; object-fit:contain; border:1px solid var(--line); border-radius:8px; background:#fff;">
+      <img th:src="@{/org/seal}" alt="등록된 관인" style="width:96px; height:96px; object-fit:contain; border:1px solid var(--line); border-radius:4px; background:#fff;">
       <form th:action="@{/admin/org/seal/delete}" method="post" style="margin:0;">
         <button type="submit" class="btn btn-plain btn-sm" data-confirm="관인 이미지를 지울까요?">관인 이미지 지우기</button></form>
     </div>

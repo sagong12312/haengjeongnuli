@@ -50,7 +50,7 @@
         <label class="check"><input type="radio" name="grant" value="true" checked>지급</label>
         <label class="check"><input type="radio" name="grant" value="false">부적합</label>
       </div>
-      <fieldset style="border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:0;">
+      <fieldset style="border:1px solid var(--line); border-radius:4px; padding:10px 14px; margin:0;">
         <legend style="font-weight:700; padding:0 6px;">지급할 급여</legend>
         <label class="check" th:each="b : ${c.benefitList}" style="margin-right:14px;"><input type="checkbox" name="granted" th:value="${b}"><span th:text="${b}">급여</span></label>
       </fieldset>
