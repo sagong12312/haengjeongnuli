@@ -332,7 +332,7 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 | `POST /certs/verify` `{issueNo, regNo?}` | 문서 진위확인. 행정등록번호까지 맞으면 보관된 원본 PDF도 돌려줌 |
 
 - 묶는 방법: 창구 직원이 신분증으로 본인을 확인하고 서면 동의를 받은 뒤 행정등록부 화면에서 **연결코드**(8자리, 24시간, 한 번, 5번 틀리면 못 씀)를 만들어 줍니다. 인증서 소유자 이름(CN)이 행정등록부 이름과 같아야 연결됩니다.
-- 공인 루트 확인: `haengjeongnuli.npki.trust-dir` 에 최상위인증기관·공인인증기관 인증서(.der/.cer/.crt)를 두면 인증서 경로를 검증합니다. 비워 두면 창구 연결코드로만 묶습니다. 인증서는 한국정보인증·코스콤·금융결제원 등 공인 인증기관이 발급한 것을 그대로 씁니다(행정누리가 발급하지 않음). 루트 인증서는 KISA 전자서명인증관리센터(rootca.kisa.or.kr)에서 받습니다.
+- 공인 루트 확인: `haengjeongnuli.npki.trust-dir` 에 최상위인증기관·공인인증기관 인증서(.der/.cer/.crt)를 두면 인증서 경로를 검증합니다. 비워 두면 창구 연결코드로만 묶습니다. 인증서는 한국정보인증·코스콤·금융결제원 등 공인 인증기관이 발급한 것을 그대로 씁니다(행정누리가 발급하지 않음). 루트 인증서는 KISA 전자서명인증관리센터(rootca.kisa.or.kr)에서 받습니다. 저장소의 `config/npki-trust/` 에 KISA RootCA 5 와 5개 인증기관 인증서(2026-04 배포)를 넣어 두었습니다. RootCA 4 계열을 함께 넣기 전에는 켜지 마세요(기존 인증서 거절, 폴더 README 참고).
 - 폐지 확인: 연결·발급 때마다 인증서의 AIA OCSP 주소로 묻고, 안 되면 CRL 배포지점(HTTP·LDAP)의 폐지목록을 받아 확인합니다(응답·목록의 서명 검증, 다음 갱신 시각까지 캐시). 발급기관 인증서는 trust-dir 에 없으면 AIA caIssuers 주소에서 받아 서명을 확인합니다.
   - `haengjeongnuli.npki.revocation` = `soft`(기본: 폐지면 거절, 확인 불가면 기록 후 통과) / `strict`(확인 불가도 거절, 오류 `revocation_unknown`) / `off`
   - `haengjeongnuli.npki.revocation-timeout-ms` (기본 5000)
