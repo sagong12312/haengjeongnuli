@@ -147,14 +147,31 @@ class PersonRegCertTest {
             var res = mvc.perform(post("/civil/certs/doc").param("formId", "" + f.getFormId()).param("personId", "" + subject)
                     .param("applicantName", "누리엄마").param("applicantType", "세대원").param("purpose", "금융기관 제출").param("idChecked", "true"))
                     .andReturn().getResponse();
-            assertThat(res.getStatus()).as(c[0] + " " + res.getRedirectedUrl()).isEqualTo(200);
-            String issueNo = res.getHeader("X-Issue-No");
-            String text = TextExtractor.extract(HWPReader.fromInputStream(new ByteArrayInputStream(res.getContentAsByteArray())),
-                    TextExtractMethod.InsertControlTextBetweenParagraphText);
+            assertThat(res.getStatus()).as(c[0] + " " + res.getRedirectedUrl()).isEqualTo(302);
+            String issueNo = res.getRedirectedUrl().substring(res.getRedirectedUrl().lastIndexOf('/') + 1);
+            assertThat(mvc.perform(get("/civil/certs/doc/" + issueNo)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                    .contains(issueNo).contains("PDF 내려받기");
+            var pdfRes = mvc.perform(get("/civil/certs/doc/" + issueNo + "/pdf").param("download", "true")).andReturn().getResponse();
+            assertThat(pdfRes.getContentType()).isEqualTo("application/pdf");
+            assertThat(pdfRes.getHeader("Content-Disposition")).startsWith("attachment").contains(".pdf");
+            byte[] pdf = pdfRes.getContentAsByteArray();
+            if (System.getenv("CERT_DUMP") != null) {
+                java.nio.file.Files.write(java.nio.file.Paths.get(System.getenv("CERT_DUMP")).resolve("cert" + java.util.Arrays.asList(cases).indexOf(c) + ".pdf"), pdf);
+            }
+            String text;
+            try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+                assertThat(doc.getNumberOfPages()).as(c[0] + " 한 쪽").isEqualTo(1);
+                assertThat(doc.isEncrypted()).isTrue();
+                assertThat(doc.getCurrentAccessPermission().canModify()).isFalse();
+                assertThat(doc.getCurrentAccessPermission().canPrint()).isTrue();
+                text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc).replace("\r", "");
+            }
+            text = text.replaceAll("\\s+", " ");
             for (int i = 1; i < c.length; i++) {
-                assertThat(text).as(c[0] + " → " + c[i]).contains(c[i]);
+                assertThat(text.replace(" ", "")).as(c[0] + " → " + c[i]).contains(c[i].replace(" ", ""));
             }
             assertThat(text).as(c[0]).contains(issueNo).doesNotContain("홍길동").doesNotContain("????");
+            assertThat(text.replace(" ", "")).as(c[0] + " 머리말 문서확인번호").containsPattern("문서확인번호:?" + issueNo);
             assertThat(certs.find(issueNo).getRegNo()).isEqualTo(persons.get(subject).getRegNo());
             String v = TestUsers.mvcAs(ctx, TestUsers.general()).perform(get("/civil/certs/verify").param("no", issueNo)).andReturn().getResponse()
                     .getContentAsString(StandardCharsets.UTF_8);

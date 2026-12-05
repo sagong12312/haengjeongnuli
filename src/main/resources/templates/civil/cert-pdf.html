@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('증명서 출력')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › <a th:href="@{/civil/certs}">증명 발급대장</a> › 증명서 출력</span>
+    <h1 th:text="${v.certType}">증명서</h1></div>
+  <div th:if="${message}" class="alert alert-ok" role="status" th:text="${message}">발급했습니다.</div>
+  <section class="panel" style="gap:12px;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+      <p class="muted" style="margin:0;">문서확인번호 <strong style="color:var(--text)" th:text="${v.issueNo}">번호</strong>
+        · <span th:text="${#temporals.format(v.issuedAt, 'yyyy-MM-dd HH:mm')}">시각</span>
+        · 신청인 <span th:text="${v.applicantName}">이름</span></p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-primary" th:href="@{/civil/certs/doc/{n}/pdf(n=${v.issueNo})}" target="_blank" rel="noopener">인쇄 (PDF 열기)</a>
+        <a class="btn btn-outline" th:href="@{/civil/certs/doc/{n}/pdf(n=${v.issueNo}, download=true)}" th:attr="download=${fileName}">PDF 내려받기</a>
+        <a class="btn btn-outline" th:href="@{/civil/certs/doc}">다른 증명서 발급</a>
+      </div>
+    </div>
+    <iframe th:src="@{/civil/certs/doc/{n}/pdf(n=${v.issueNo})}" title="증명서 미리보기" style="width:100%; height:80vh; border:1px solid var(--line); border-radius:4px; background:#fff;"></iframe>
+    <p class="hint" style="margin:0;">PDF 는 고칠 수 없게(인쇄·복사만) 잠겨 있습니다. 미리보기가 안 보이면 [인쇄 (PDF 열기)]로 새 창에서 연 뒤 인쇄하세요.
+      받은 사람은 <a th:href="@{/civil/certs/verify(no=${v.issueNo})}">증명서 진위확인</a>에서 문서확인번호로 확인할 수 있습니다.</p>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

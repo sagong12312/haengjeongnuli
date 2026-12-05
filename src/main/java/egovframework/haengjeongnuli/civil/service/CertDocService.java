@@ -26,8 +26,9 @@ public class CertDocService {
 
     public enum Kind { FAMILY, BASIC, FULL, ABSTRACT, OTHER }
 
-    public record Issued(boolean ok, String message, String issueNo, String fileName, byte[] bytes) {
-        static Issued fail(String m) { return new Issued(false, m, null, null, null); }
+    /** bytes 는 PDF, hwp 는 채운 한글 원본 (시험·점검용) */
+    public record Issued(boolean ok, String message, String issueNo, String fileName, byte[] bytes, byte[] hwp) {
+        public static Issued fail(String m) { return new Issued(false, m, null, null, null, null); }
     }
 
     private static final DateTimeFormatter KO = DateTimeFormatter.ofPattern("yyyy년 MM월 dd일");
@@ -37,12 +38,38 @@ public class CertDocService {
     private final CertService certs;
     private final HwpFormService forms;
     private final OrgService org;
+    private final java.nio.file.Path store;
 
-    public CertDocService(PersonRegService persons, CertService certs, HwpFormService forms, OrgService org) {
+    public CertDocService(PersonRegService persons, CertService certs, HwpFormService forms, OrgService org,
+                          egovframework.haengjeongnuli.cmm.file.FileStorage files) {
         this.persons = persons;
         this.certs = certs;
         this.forms = forms;
         this.org = org;
+        this.store = files.getRoot().resolve("certs");
+    }
+
+    private static final java.util.regex.Pattern NO = java.util.regex.Pattern.compile("\\d{4}-\\d{6,}");
+
+    /** 발급한 증명서 PDF (문서확인번호로). 없으면 null */
+    public byte[] pdf(String issueNo) {
+        if (issueNo == null || !NO.matcher(issueNo).matches()) return null;
+        java.nio.file.Path f = store.resolve(issueNo + ".pdf");
+        try {
+            return java.nio.file.Files.exists(f) ? java.nio.file.Files.readAllBytes(f) : null;
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    public boolean hasPdf(String issueNo) {
+        return issueNo != null && NO.matcher(issueNo).matches() && java.nio.file.Files.exists(store.resolve(issueNo + ".pdf"));
+    }
+
+    /** 내려받기 파일 이름: 서식_대상자_발급번호.pdf */
+    public String fileName(CertIssueVO v) {
+        PersonVO p = v.getRegNo() == null ? null : persons.byRegNo(v.getRegNo());
+        return (v.getCertType() + "_" + (p == null ? "" : p.getName() + "_") + v.getIssueNo() + ".pdf").replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
     }
 
     public static Kind kind(String formName) {
@@ -72,14 +99,18 @@ public class CertDocService {
         if (!r.ok()) return Issued.fail(r.message());
         CertDocWriter.Sheet s = sheet(kind, p, r.issueNo(), applicantName.trim(), purpose.trim(), me);
         byte[] bytes;
+        byte[] pdf;
         try (InputStream in = forms.open(f)) {
             bytes = CertDocWriter.write(in, s);
+            pdf = egovframework.haengjeongnuli.cmm.hwp.HwpPdf.toPdf(bytes, f.getName() + " " + r.issueNo());
+            java.nio.file.Files.createDirectories(store);
+            java.nio.file.Files.write(store.resolve(r.issueNo() + ".pdf"), pdf);
         } catch (Exception e) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return Issued.fail("서식을 채우지 못했습니다. 서식 파일을 확인하세요 (" + e.getClass().getSimpleName() + ").");
         }
-        String file = (f.getName() + "_" + p.getName() + "_" + r.issueNo() + ".hwp").replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
-        return new Issued(true, r.message(), r.issueNo(), file, bytes);
+        String file = (f.getName() + "_" + p.getName() + "_" + r.issueNo() + ".pdf").replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+        return new Issued(true, r.message(), r.issueNo(), file, pdf, bytes);
     }
 
     private static String d(LocalDate x) { return x == null ? "" : x.format(ISO); }
@@ -105,8 +136,8 @@ public class CertDocService {
         LocalDateTime now = LocalDateTime.now();
         String orgName = org.get("orgName", "");
         s.issueDate = now.toLocalDate();
-        s.note = "문서확인번호 " + issueNo + " · 발급 " + now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                + (orgName.isBlank() ? "" : " · " + orgName) + " (행정누리 증명 진위확인에서 확인)";
+        s.headerNo = issueNo;
+        s.note = "문서확인번호 " + issueNo + " · 발급 " + now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         PersonVO subject = p;
         if (kind == Kind.FULL && p.getHouseholdId() != null && !p.isHead()) {
             PersonVO head = persons.get(p.getHouseholdId());
@@ -136,6 +167,7 @@ public class CertDocService {
         s.label("등록기준지", List.of(List.of(p.getBasePlace())));
         s.label("성명(한자)", List.of(List.of(subject.getFullName())));
         s.label("행정등록번호", List.of(List.of(subject.getRegNo())));
+        s.prefixes.put("문서확인번호:", "문서확인번호: " + issueNo);
         s.prefixes.put("담당자:", "담당자: " + me.getUserName() + "     전화: " + nz(me.getExtension()));
         s.prefixes.put("신청인:", "신청인: " + applicant + "(" + d(s.issueDate) + ")");
         s.prefixes.put("용도 및 목적:", "용도 및 목적: " + purpose);

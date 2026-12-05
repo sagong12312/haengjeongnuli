@@ -48,6 +48,8 @@ public final class CertDocWriter {
         public final Map<String, String> prefixes = new LinkedHashMap<>();
         public LocalDate issueDate = LocalDate.now();
         public String note;
+        /** 머리말에 문서확인번호가 없으면 머리말 맨 앞에 "문서확인번호: 이 값" 을 넣는다 */
+        public String headerNo;
 
         public Sheet label(String name, List<List<String>> cells) {
             labels.put(norm(name), cells);
@@ -67,6 +69,9 @@ public final class CertDocWriter {
         }
         boolean[] noteDone = {false};
         for (Section sec : hwp.getBodyText().getSectionList()) {
+            widen(sec);
+        }
+        for (Section sec : hwp.getBodyText().getSectionList()) {
             for (int i = 0; i < sec.getParagraphCount(); i++) {
                 Paragraph host = sec.getParagraph(i);
                 if (host.getControlList() != null) {
@@ -77,6 +82,7 @@ public final class CertDocWriter {
                             prefixes(ft.getParagraphList(), s.prefixes);
                         } else if (c instanceof kr.dogfoot.hwplib.object.bodytext.control.ControlHeader hd) {
                             prefixes(hd.getParagraphList(), s.prefixes);
+                            headerNo(hd.getParagraphList(), s.headerNo);
                         }
                     }
                 }
@@ -90,6 +96,92 @@ public final class CertDocWriter {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         HWPWriter.toStream(hwp, out);
         return out.toByteArray();
+    }
+
+    private static void headerNo(ParagraphListInterface pl, String no) {
+        if (no == null) return;
+        for (int j = 0; j < pl.getParagraphCount(); j++) {
+            if (norm(text(pl.getParagraph(j))).contains("문서확인번호")) return;
+        }
+        for (int j = 0; j < pl.getParagraphCount(); j++) {
+            Paragraph p = pl.getParagraph(j);
+            String tx = text(p);
+            if (!tx.isBlank() && !hasControls(p)) {
+                rewrite(p, "문서확인번호: " + no + "      " + tx.trim(), charShape(p));
+                return;
+            }
+        }
+    }
+
+    /** 좌우 여백을 이만큼까지 줄인다 (15mm) */
+    static final int SIDE = 4252;
+
+    /**
+     * 좌우 여백이 15mm 보다 넓은 서식은 여백을 15mm 로 줄이고, 생긴 폭을 본문 너비 표들에 더한다.
+     * 행정등록번호 열이 있으면 그 열을, 없으면 가장 넓은 칸이 든 열을 넓힌다 — 번호가 한 줄에 들어가게.
+     */
+    static void widen(Section sec) {
+        if (sec.getParagraphCount() == 0 || sec.getParagraph(0).getControlList() == null) return;
+        kr.dogfoot.hwplib.object.bodytext.control.sectiondefine.PageDef pd = null;
+        for (Control c : sec.getParagraph(0).getControlList()) {
+            if (c instanceof kr.dogfoot.hwplib.object.bodytext.control.ControlSectionDefine sd) pd = sd.getPageDef();
+        }
+        if (pd == null) return;
+        long left = pd.getLeftMargin(), right = pd.getRightMargin();
+        long delta = Math.max(0, left - SIDE) + Math.max(0, right - SIDE);
+        if (delta < 1000) return;
+        long body = pd.getPaperWidth() - left - right;
+        pd.setLeftMargin(Math.min(left, SIDE));
+        pd.setRightMargin(Math.min(right, SIDE));
+        for (int i = 0; i < sec.getParagraphCount(); i++) {
+            Paragraph host = sec.getParagraph(i);
+            if (host.getControlList() == null) continue;
+            for (Control c : host.getControlList()) {
+                if (c instanceof ControlTable t && t.getHeader().getWidth() >= body * 0.9) {
+                    widenTable(t, delta);
+                    if (host.getLineSeg() != null) host.deleteLineSeg();
+                }
+            }
+        }
+    }
+
+    private static void widenTable(ControlTable t, long delta) {
+        int target = -1;
+        long widest = -1;
+        for (Row row : t.getRowList()) {
+            for (Cell c : row.getCellList()) {
+                var lh = c.getListHeader();
+                int last = lh.getColIndex() + Math.max(1, lh.getColSpan()) - 1;
+                if (norm(text(c)).equals("행정등록번호")) {
+                    target = last;
+                }
+            }
+        }
+        if (target < 0) {
+            for (Row row : t.getRowList()) {
+                for (Cell c : row.getCellList()) {
+                    var lh = c.getListHeader();
+                    if (lh.getWidth() > widest) {
+                        widest = lh.getWidth();
+                        target = lh.getColIndex() + Math.max(1, lh.getColSpan()) - 1;
+                    }
+                }
+            }
+        }
+        if (target < 0) return;
+        for (Row row : t.getRowList()) {
+            for (Cell c : row.getCellList()) {
+                var lh = c.getListHeader();
+                int a = lh.getColIndex(), b = a + Math.max(1, lh.getColSpan()) - 1;
+                if (a <= target && target <= b) {
+                    lh.setWidth(lh.getWidth() + delta);
+                    for (Paragraph p : c.getParagraphList()) {
+                        if (p.getLineSeg() != null) p.deleteLineSeg();
+                    }
+                }
+            }
+        }
+        t.getHeader().setWidth(t.getHeader().getWidth() + delta);
     }
 
     static String norm(String s) {
@@ -128,7 +220,7 @@ public final class CertDocWriter {
                 continue;
             }
             if (first.equals("번호") && !s.slots.isEmpty()) {
-                r = slots(rows, r, s);
+                r = slots(t, r, s);
                 continue;
             }
             for (int i = 0; i < cells.size(); i++) {
@@ -195,8 +287,10 @@ public final class CertDocWriter {
     }
 
     /** 목록 표 (등본 세대원·초본 주소 변동) */
-    private static int slots(List<Row> rows, int hdr, Sheet s) {
+    private static int slots(ControlTable t, int hdr, Sheet s) {
+        List<Row> rows = t.getRowList();
         List<Integer> sig = sig(rows.get(hdr));
+        moveOddRowsDown(t, hdr, sig);
         List<Row> slots = new ArrayList<>();
         Cell marker = null;
         int r = hdr + 1;
@@ -226,6 +320,40 @@ public final class CertDocWriter {
             if (cells.size() > 1) setLines(cells.get(1), List.of(MARKER));
         }
         return r - 1;
+    }
+
+    /**
+     * 칸 나눔이 다른 줄(예: 칸이 합쳐진 빈 줄)이 목록 칸 사이에 끼어 있으면 목록 끝(기타 줄 바로 위)으로 옮긴다.
+     * 그대로 두면 세대원 사이에 빈 줄이 생긴다. 줄 합침(rowSpan)이 있는 표는 건드리지 않는다.
+     */
+    private static void moveOddRowsDown(ControlTable t, int hdr, List<Integer> sig) {
+        List<Row> rows = t.getRowList();
+        int end = hdr + 1;
+        while (end < rows.size() && !norm(text(rows.get(end).getCellList().get(0))).startsWith("기타")) end++;
+        List<Row> region = new ArrayList<>(rows.subList(hdr + 1, end));
+        for (Row row : region) {
+            for (Cell c : row.getCellList()) if (c.getListHeader().getRowSpan() != 1) return;
+        }
+        List<Row> normal = new ArrayList<>();
+        List<Row> odd = new ArrayList<>();
+        for (Row row : region) (sig(row).equals(sig) ? normal : odd).add(row);
+        if (odd.isEmpty() || normal.isEmpty()) return;
+        // 맨 끝에 이미 몰려 있으면 그대로
+        boolean already = true;
+        for (int i = 0; i < normal.size(); i++) if (region.get(i) != normal.get(i)) already = false;
+        if (already) return;
+        List<Integer> counts = t.getTable().getCellCountOfRowList();
+        List<Integer> oldCounts = new ArrayList<>();
+        for (Row row : region) oldCounts.add(counts.get(hdr + 1 + region.indexOf(row)));
+        List<Row> order = new ArrayList<>(normal);
+        order.addAll(odd);
+        for (int i = 0; i < order.size(); i++) {
+            Row row = order.get(i);
+            int idx = hdr + 1 + i;
+            rows.set(idx, row);
+            counts.set(idx, oldCounts.get(region.indexOf(row)));
+            for (Cell c : row.getCellList()) c.getListHeader().setRowIndex(idx);
+        }
     }
 
     private static List<Integer> sig(Row row) {
@@ -385,7 +513,8 @@ public final class CertDocWriter {
             for (i = i + 1; i < sec.getParagraphCount(); i++) {
                 Paragraph p = sec.getParagraph(i);
                 if (text(p).isBlank() && !hasControls(p)) {
-                    replaceParagraph(sec, i, note);
+                    // 날짜 줄과 같은 보통 글자로 (발급기관 줄의 큰 굵은 글자를 물려받지 않게)
+                    rewrite(p, note, charShape(sec.getParagraph(dateAt)));
                     return;
                 }
             }

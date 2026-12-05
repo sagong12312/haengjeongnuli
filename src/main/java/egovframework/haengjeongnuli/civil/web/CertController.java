@@ -54,7 +54,7 @@ public class CertController {
     }
 
     @PostMapping("/civil/certs/doc")
-    public Object docIssue(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) Long formId,
+    public String docIssue(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) Long formId,
                            @RequestParam(required = false) Long personId, @RequestParam(required = false) String applicantName,
                            @RequestParam(required = false) String applicantType, @RequestParam(required = false) String purpose,
                            @RequestParam(defaultValue = "false") boolean idChecked, RedirectAttributes ra) {
@@ -62,19 +62,56 @@ public class CertController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         egovframework.haengjeongnuli.civil.service.CertDocService.Issued r = formId == null || personId == null
-                ? new egovframework.haengjeongnuli.civil.service.CertDocService.Issued(false, "서식과 대상자를 고르세요.", null, null, null)
+                ? egovframework.haengjeongnuli.civil.service.CertDocService.Issued.fail("서식과 대상자를 고르세요.")
                 : docs.issue(formId, personId, applicantName, applicantType, purpose, idChecked, me);
         if (!r.ok()) {
             ra.addFlashAttribute("message", r.message());
             return "redirect:/civil/certs/doc?" + (formId == null ? "" : "formId=" + formId + "&") + (personId == null ? "" : "personId=" + personId);
         }
         audit.record(AuditAction.CERT_DOC, "증명 " + r.issueNo(), r.fileName());
-        String encoded = java.net.URLEncoder.encode(r.fileName(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        ra.addFlashAttribute("message", r.message());
+        return "redirect:/civil/certs/doc/" + r.issueNo();
+    }
+
+    /** 발급한 증명서: PDF 미리보기·인쇄·내려받기 */
+    @GetMapping("/civil/certs/doc/{no}")
+    public String docView(@AuthenticationPrincipal LoginUser me, @org.springframework.web.bind.annotation.PathVariable String no, Model model) {
+        if (!certs.canUse(me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        CertIssueVO v = certs.find(no);
+        if (v == null || !docs.hasPdf(v.getIssueNo())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        model.addAttribute("v", v);
+        model.addAttribute("fileName", docs.fileName(v));
+        return "civil/cert-pdf";
+    }
+
+    /** 증명서 PDF. download=true 면 내려받기, 아니면 브라우저에서 열기(인쇄용) */
+    @GetMapping("/civil/certs/doc/{no}/pdf")
+    public org.springframework.http.ResponseEntity<byte[]> docPdf(@AuthenticationPrincipal LoginUser me, @org.springframework.web.bind.annotation.PathVariable String no,
+                                                                  @RequestParam(defaultValue = "false") boolean download) {
+        if (!certs.canUse(me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        CertIssueVO v = certs.find(no);
+        byte[] pdf = v == null ? null : docs.pdf(v.getIssueNo());
+        if (pdf == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        String name = docs.fileName(v);
+        if (download) {
+            audit.record(AuditAction.CERT_DOC, "증명 내려받기 " + v.getIssueNo(), name);
+        }
+        String encoded = java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
         return org.springframework.http.ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"certificate.hwp\"; filename*=UTF-8''" + encoded)
-                .header("X-Issue-No", r.issueNo())
-                .contentType(org.springframework.http.MediaType.parseMediaType("application/x-hwp"))
-                .body(r.bytes());
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        (download ? "attachment" : "inline") + "; filename=\"certificate.pdf\"; filename*=UTF-8''" + encoded)
+                .header("X-Issue-No", v.getIssueNo())
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 
     /** 문서확인번호로 진위확인: 발급 사실·종류·발급일과 가린 이름만 보여 준다 */
@@ -112,6 +149,7 @@ public class CertController {
         List<CertIssueVO> rows = certs.ofDay(d);
         model.addAttribute("day", d);
         model.addAttribute("rows", rows);
+        model.addAttribute("pdfNos", rows.stream().map(CertIssueVO::getIssueNo).filter(docs::hasPdf).collect(java.util.stream.Collectors.toSet()));
         model.addAttribute("totalCopies", rows.stream().mapToInt(CertIssueVO::getCopies).sum());
         model.addAttribute("totalFee", rows.stream().mapToLong(CertIssueVO::getFee).sum());
         model.addAttribute("fees", CertIssueVO.FEES);

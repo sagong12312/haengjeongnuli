@@ -44,7 +44,7 @@
     <p th:if="${#lists.isEmpty(rows)}" class="hint" style="padding:18px 22px;">이 날 발급 기록이 없습니다.</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="list" style="min-width:900px">
       <thead><tr><th scope="col">발급번호</th><th scope="col">시각</th><th scope="col">종류</th><th scope="col">신청인</th><th scope="col">구분</th>
-        <th scope="col">통수</th><th scope="col">수수료</th><th scope="col">발급</th></tr></thead>
+        <th scope="col">통수</th><th scope="col">수수료</th><th scope="col">발급</th><th scope="col"><span class="sr-only">증명서</span></th></tr></thead>
       <tbody><tr th:each="r : ${rows}">
         <td style="color:var(--text); font-weight:700" th:text="${r.issueNo}">번호</td>
         <td th:text="${#temporals.format(r.issuedAt, 'HH:mm')}">시각</td>
@@ -52,6 +52,7 @@
         <td th:text="${r.copies}">1</td>
         <td th:text="${#numbers.formatInteger(r.fee, 1, 'COMMA')} + '원' + (${r.exemptReason} ? ' (면제: ' + ${r.exemptReason} + ')' : '')">수수료</td>
         <td th:text="${r.issuedName}">발급자</td>
+        <td><a th:if="${pdfNos.contains(r.issueNo)}" class="btn btn-sm btn-outline" th:href="@{/civil/certs/doc/{n}(n=${r.issueNo})}">출력</a></td>
       </tr></tbody>
     </table></div>
   </section>

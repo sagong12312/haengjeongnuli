@@ -37,6 +37,8 @@ dependencies {
     implementation 'com.ibm.icu:icu4j:76.1'
     // HWP(한글) 문서 읽기·만들기 (Apache-2.0, https://github.com/neolord0/hwplib)
     implementation 'kr.dogfoot:hwplib:1.1.10'
+    // 증명서 PDF 만들기 (LGPL-2.1+, https://github.com/openhtmltopdf/openhtmltopdf — PDFBox 3 Apache-2.0)
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.4'
 
     // 로컬 실행·테스트용 (Oracle 호환 모드)
     runtimeOnly 'com.h2database:h2'

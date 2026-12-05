@@ -39,7 +39,7 @@
       <div class="field"><label for="dp">용도 <span class="req">*</span></label><input id="dp" name="purpose" class="input" required maxlength="200" placeholder="예: 금융기관 제출"></div>
     </div>
     <label style="display:flex; gap:10px; align-items:center; font-size:18px;"><input type="checkbox" name="idChecked" value="true" style="width:22px; height:22px;" required> 신분증으로 신청인을 확인했습니다 (본인이 아니면 위임장·이해관계 소명 자료 확인)</label>
-    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-lg" th:disabled="${person == null}">발급하고 내려받기</button></div>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-lg" th:disabled="${person == null}">발급 (PDF)</button></div>
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
