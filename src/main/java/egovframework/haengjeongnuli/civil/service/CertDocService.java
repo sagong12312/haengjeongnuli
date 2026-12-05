@@ -102,7 +102,7 @@ public class CertDocService {
         byte[] pdf;
         try (InputStream in = forms.open(f)) {
             bytes = CertDocWriter.write(in, s);
-            pdf = egovframework.haengjeongnuli.cmm.hwp.HwpPdf.toPdf(bytes, f.getName() + " " + r.issueNo());
+            pdf = egovframework.haengjeongnuli.cmm.hwp.HwpPdf.toPdf(bytes, f.getName() + " " + r.issueNo(), seal(kind));
             java.nio.file.Files.createDirectories(store);
             java.nio.file.Files.write(store.resolve(r.issueNo() + ".pdf"), pdf);
         } catch (Exception e) {
@@ -111,6 +111,18 @@ public class CertDocService {
         }
         String file = (f.getName() + "_" + p.getName() + "_" + r.issueNo() + ".pdf").replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
         return new Issued(true, r.message(), r.issueNo(), file, pdf, bytes);
+    }
+
+    /**
+     * 직인: 등·초본은 서식의 직인 그림을 발급자 줄("…부처장") 끝에 붙여 찍고,
+     * 가족관계·기본증명은 서식에 직인이 없으므로 "전산정보책임관지인" 직인을 만들어 "…책임관" 줄 끝에 찍는다.
+     */
+    static egovframework.haengjeongnuli.cmm.hwp.HwpPdf.Seal seal(Kind kind) {
+        return switch (kind) {
+            case FULL, ABSTRACT -> new egovframework.haengjeongnuli.cmm.hwp.HwpPdf.Seal("부처장", "행정문서관리부처장직인", null);
+            case FAMILY, BASIC -> new egovframework.haengjeongnuli.cmm.hwp.HwpPdf.Seal("중앙전산정보책임관", "전산정보책임관지인", null);
+            default -> null;
+        };
     }
 
     private static String d(LocalDate x) { return x == null ? "" : x.format(ISO); }

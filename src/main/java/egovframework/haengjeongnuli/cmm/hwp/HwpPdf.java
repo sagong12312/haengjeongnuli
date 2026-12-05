@@ -77,6 +77,22 @@ public final class HwpPdf {
     /** 종이를 1/fit 배로 키워 그린다 (나중에 fit 배로 줄여 원래 크기로) */
     private final double fit;
 
+    /**
+     * 직인: anchor 글이 든 문단의 끝 글자에 겹쳐 찍는다. png 가 null 이면 서식에 종이 기준으로 놓인 직인 그림을 쓰고,
+     * 그것도 없으면 text 로 붉은 네모 직인을 만든다. 서식의 종이 기준 직인 그림은 그리지 않는다(옮겨 찍으므로).
+     */
+    public record Seal(String anchor, String text, byte[] png) {}
+
+    private Seal seal;
+    private String pad = "";
+    private String sealSrc;
+    private double sealMm = 22;
+    private boolean sealDone;
+    /** 직인 찍은 문단 뒤에 직인 아래쪽 반만큼 자리를 비운다 (쪽 끝에서 잘리지 않게) */
+    private boolean sealGap;
+    /** 키운 종이에서 원래 종이가 놓인 왼쪽 위치 */
+    private double extraX;
+
     private HwpPdf(HWPFile hwp, double fit) {
         this.hwp = hwp;
         this.fit = fit;
@@ -88,13 +104,19 @@ public final class HwpPdf {
      * 원래 종이 크기로 줄여 담는다 — 증명서가 둘째 쪽으로 밀리지 않게.
      */
     public static byte[] toPdf(byte[] hwpBytes, String title) throws Exception {
+        return toPdf(hwpBytes, title, null);
+    }
+
+    public static byte[] toPdf(byte[] hwpBytes, String title, Seal seal) throws Exception {
         double[] fits = {1.0, 0.94, 0.88, 0.82, 0.76};
         byte[] pdf = null;
         double used = 1.0;
         for (double f : fits) {
             HWPFile hwp = HWPReader.fromInputStream(new ByteArrayInputStream(hwpBytes));
             int sections = Math.max(1, hwp.getBodyText().getSectionList().size());
-            pdf = render(new HwpPdf(hwp, f).html(title));
+            HwpPdf r = new HwpPdf(hwp, f);
+            r.seal = seal;
+            pdf = render(r.html(title));
             used = f;
             int pages;
             try (PDDocument d = Loader.loadPDF(pdf)) {
@@ -215,11 +237,14 @@ public final class HwpPdf {
         double right = pd == null ? 8504 : pd.getRightMargin();
         double w = (pd == null ? 59528 : pd.getPaperWidth()) / fit;
         double h = (pd == null ? 84186 : pd.getPaperHeight()) / fit;
-        double extraX = ((pd == null ? 59528 : pd.getPaperWidth()) / fit - (pd == null ? 59528 : pd.getPaperWidth())) / 2;
+        extraX = ((pd == null ? 59528 : pd.getPaperWidth()) / fit - (pd == null ? 59528 : pd.getPaperWidth())) / 2;
         left += extraX;
         right += extraX;
+        sealPrepare();
+        // 좌우 여백은 쪽 여백 대신 안쪽 띄움으로 — 종이 가장자리에 걸친 그림이 잘리지 않게
+        pad = "padding-left:" + mm(left) + ";padding-right:" + mm(right) + ";";
         out.append("@page{size:").append(mm(w)).append(' ').append(mm(h)).append(";margin:")
-                .append(mm(top)).append(' ').append(mm(right)).append(' ').append(mm(bottom)).append(' ').append(mm(left))
+                .append(mm(top)).append(" 0 ").append(mm(bottom)).append(" 0")
                 .append(";@top-center{content:element(hd);vertical-align:bottom;width:100%}")
                 .append("@bottom-center{content:element(ft);vertical-align:top;width:100%}}")
                 .append("body{margin:0;font-family:'").append(FONT).append("','").append(HANJA).append("';font-size:10pt;color:#000}")
@@ -233,7 +258,7 @@ public final class HwpPdf {
             PageDef spd = sectionPage(s);
             double ox = spd == null ? left - extraX : spd.getLeftMargin();
             double oy = spd == null ? top : spd.getTopMargin() + spd.getHeaderMargin();
-            out.append("<div class=\"sec\"").append(si++ > 0 ? " style=\"page-break-before:always\"" : "").append('>');
+            out.append("<div class=\"sec\" style=\"").append(pad).append(si++ > 0 ? "page-break-before:always" : "").append("\">");
             for (Paragraph p : s.getParagraphs()) {
                 headerFooter(p);
             }
@@ -268,11 +293,11 @@ public final class HwpPdf {
         if (p.getControlList() == null) return;
         for (Control c : p.getControlList()) {
             if (c instanceof ControlHeader hd) {
-                out.append("<div class=\"hd\">");
+                out.append("<div class=\"hd\" style=\"").append(pad).append("\">");
                 for (Paragraph x : hd.getParagraphList()) paragraph(x, 0, 0);
                 out.append("</div>");
             } else if (c instanceof ControlFooter ft) {
-                out.append("<div class=\"ft\">");
+                out.append("<div class=\"ft\" style=\"").append(pad).append("\">");
                 for (Paragraph x : ft.getParagraphList()) paragraph(x, 0, 0);
                 out.append("</div>");
             }
@@ -369,10 +394,25 @@ public final class HwpPdf {
         if (!onlyTables) {
             out.append("<p style=\"").append(st).append("\">");
             out.append(text.isEmpty() ? "&#160;" : text);
+            if (seal != null && !sealDone && sealSrc != null && !text.isEmpty()
+                    && plain(p).replaceAll("\\s+", "").contains(seal.anchor().replaceAll("\\s+", ""))) {
+                // 끝 글자에 반쯤 겹치게: 글자 줄 가운데에 직인 가운데가 오도록
+                out.append("<span style=\"position:relative;display:inline-block;width:0;height:0\"><img src=\"").append(sealSrc)
+                        .append("\" style=\"position:absolute;left:").append(String.format(Locale.ROOT, "%.1fmm", -sealMm * 0.22))
+                        .append(";top:").append(String.format(Locale.ROOT, "%.1fmm", -sealMm * 0.5 - 2.2))
+                        .append(";width:").append(String.format(Locale.ROOT, "%.1fmm", sealMm)).append(";height:")
+                        .append(String.format(Locale.ROOT, "%.1fmm", sealMm)).append("\"/></span>");
+                sealDone = true;
+                sealGap = true;
+            }
             for (Control c : inline) {
                 if (c instanceof GsoControl g) inlineGso(g);
             }
             out.append("</p>");
+            if (sealGap) {
+                out.append("<div style=\"height:").append(String.format(Locale.ROOT, "%.1fmm", sealMm * 0.5)).append("\"></div>");
+                sealGap = false;
+            }
         }
         for (Control c : inline) {
             if (c instanceof ControlTable t) table(t, st.toString());
@@ -427,6 +467,93 @@ public final class HwpPdf {
         }
         if (open) b.append("</span>");
         return any ? b.toString() : "";
+    }
+
+    // ===== 직인 =====
+
+    private static String plain(Paragraph p) {
+        try {
+            String t = p.getNormalString();
+            return t == null ? "" : t;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** 서식에 종이·쪽 기준으로 놓인, 밝기·대비를 손대지 않은 15mm 넘는 그림 = 직인 */
+    private static boolean isPaperSeal(ControlPicture pic) {
+        CtrlHeaderGso h = pic.getHeader();
+        var pi = pic.getShapeComponentPicture().getPictureInfo();
+        return !h.getProperty().isLikeWord() && pageAnchored(h) && pi.getBrightness() == 0 && pi.getContrast() == 0
+                && h.getWidth() >= 4252 && Math.abs(h.getWidth() - h.getHeight()) < h.getWidth() * 0.2;
+    }
+
+    private void sealPrepare() {
+        if (seal == null) return;
+        if (seal.png() != null) {
+            sealSrc = "data:image/png;base64," + Base64.getEncoder().encodeToString(seal.png());
+            return;
+        }
+        for (Section s : hwp.getBodyText().getSectionList()) {
+            for (Paragraph p : s.getParagraphs()) {
+                if (p.getControlList() == null) continue;
+                for (Control c : p.getControlList()) {
+                    if (c instanceof ControlPicture pic && isPaperSeal(pic)) {
+                        sealSrc = image(pic.getShapeComponentPicture().getPictureInfo().getBinItemID(), 0, 0);
+                        sealMm = pic.getHeader().getWidth() / 7200.0 * 25.4;
+                        if (sealSrc != null) return;
+                    }
+                }
+            }
+        }
+        if (seal.text() != null) {
+            byte[] png = makeSeal(seal.text());
+            if (png != null) sealSrc = "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+        }
+    }
+
+    /**
+     * 붉은 네모 직인을 그린다. 글자는 오른쪽 세로줄부터 위→아래로 (예: 9자면 3×3). 바탕은 투명.
+     */
+    public static byte[] makeSeal(String text) {
+        try {
+            String t = text.replaceAll("\\s+", "");
+            int n = t.length();
+            if (n == 0) return null;
+            int cols = (int) Math.ceil(Math.sqrt(n));
+            int rows = (int) Math.ceil(n / (double) cols);
+            int size = 600;
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g = img.createGraphics();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            java.awt.Color red = new java.awt.Color(206, 28, 36, 235);
+            g.setColor(red);
+            g.setStroke(new java.awt.BasicStroke(30));
+            g.drawRect(24, 24, size - 48, size - 48);
+            java.awt.Font font;
+            try (InputStream in = font("NanumGothic-Bold.ttf")) {
+                font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, in);
+            }
+            int inner = size - 120;
+            double cw = inner / (double) cols, ch = inner / (double) rows;
+            font = font.deriveFont((float) (Math.min(cw, ch) * 0.86));
+            g.setFont(font);
+            java.awt.FontMetrics fm = g.getFontMetrics();
+            for (int i = 0; i < n; i++) {
+                int col = i / rows, row = i % rows;
+                String c = String.valueOf(t.charAt(i));
+                double cx = size - 60 - cw * (col + 0.5);
+                double cy = 60 + ch * (row + 0.5);
+                g.drawString(c, (float) (cx - fm.stringWidth(c) / 2.0), (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
+            }
+            g.dispose();
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(img, "png", o);
+            return o.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ===== 칸 너비 맞춤 =====
@@ -520,6 +647,11 @@ public final class HwpPdf {
         // 종이·쪽 기준 개체는 쪽에 고정(position:fixed) — 여백에 걸쳐도 잘리거나 다음 쪽으로 밀리지 않게
         boolean fixed = ox > 0 && (vr == VertRelTo.Paper || vr == VertRelTo.Page);
         if (fixed && pd != null) {
+            // 고정 개체의 가로 기준은 이제 종이 왼쪽 끝 — 종이 안에 다 들어오게 맞춘다
+            x = (hr == HorzRelTo.Paper ? h.getxOffset() : x + ox) + extraX;
+            double paperW = pd.getPaperWidth() / fit;
+            x = Math.max(0, Math.min(x, paperW - h.getWidth()));
+            if (y < 0) y = 0;
             // 고정 개체가 본문 영역 아래로 삐져나가면 그리지 않으므로, 아래 끝에 맞춰 올린다 (관인이 꼬리말 쪽에 걸친 서식)
             double contentH = pd.getPaperHeight() / fit - pd.getTopMargin() - pd.getHeaderMargin() - pd.getBottomMargin() - pd.getFooterMargin();
             double room = contentH - h.getHeight() - 600; // 끝에 딱 붙으면 그림이 빠지므로 약 2mm 띄운다
@@ -544,6 +676,9 @@ public final class HwpPdf {
     }
 
     private void gsoBody(GsoControl g) {
+        if (g instanceof ControlPicture pic && seal != null && isPaperSeal(pic)) {
+            return; // 직인은 문단 끝 글자에 옮겨 찍는다
+        }
         if (g instanceof ControlPicture pic) {
             var pi = pic.getShapeComponentPicture().getPictureInfo();
             String src = image(pi.getBinItemID(), pi.getBrightness(), pi.getContrast());
