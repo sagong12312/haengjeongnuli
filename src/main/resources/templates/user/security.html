@@ -7,6 +7,11 @@
   <div th:replace="~{fragments/layout :: flash}"></div>
   <div><span class="crumb"><a th:href="@{/mypage/password}">내 정보</a> › 내 보안</span><h1>내 보안</h1></div>
 
+  <section class="panel" style="gap:6px;">
+    <h2>로그인 인증서</h2>
+    <p class="hint" style="margin:0;">정해진 날마다 인증서 파일로 한 번 더 확인합니다. <a th:href="@{/mypage/cert}">내 인증서 보기</a></p>
+  </section>
+
   <section class="panel" id="otp" style="gap:10px;">
     <h2>2단계 인증 (휴대폰 인증 앱)</h2>
     <p class="hint" style="margin:0;">비밀번호가 새어 나가도 휴대폰 인증 앱의 6자리 번호가 없으면 로그인할 수 없게 합니다. 개인정보를 다루는 직원은 켜 두기를 권합니다.</p>

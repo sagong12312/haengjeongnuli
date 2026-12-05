@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('내 인증서')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+<main class="page" style="max-width:860px;">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/mypage/password}">내 정보</a> › <a th:href="@{/mypage/security}">내 보안</a> › 내 인증서</span><h1>내 인증서</h1></div>
+  <section class="panel" style="gap:10px;">
+    <p th:unless="${enabled}" class="hint">이 기관은 로그인 인증서를 쓰지 않도록 설정했습니다.</p>
+    <p th:if="${info == null}">등록된 인증서가 없습니다. 다음 로그인 때 등록합니다.</p>
+    <table class="list" th:if="${info != null}"><tbody>
+      <tr><th scope="row">일련번호</th><td style="font-family:monospace" th:text="${info.serial}"></td></tr>
+      <tr><th scope="row">등록</th><td th:text="${#temporals.format(info.issuedAt, 'yyyy-MM-dd HH:mm')} + ' (' + ${info.issueReason} + ')'"></td></tr>
+      <tr><th scope="row">마지막 인증서 확인</th><td th:text="${info.lastAuthAt} != null ? ${#temporals.format(info.lastAuthAt, 'yyyy-MM-dd HH:mm')} : '-'"></td></tr>
+      <tr><th scope="row">다음 확인</th><td th:text="${nextDue} != null ? ${#temporals.format(nextDue, 'yyyy-MM-dd HH:mm')} + ' 이후 로그인 때 (' + ${days} + '일마다)' : '-'"></td></tr>
+    </tbody></table>
+    <form th:action="@{/mypage/cert/replace}" method="post" style="margin:0;">
+      <button type="submit" class="btn btn-outline" th:disabled="${!canReplace}">인증서 교체 (새로 만들기)</button>
+      <span class="hint" th:unless="${canReplace}">교체는 이번 로그인에서 인증서로 확인한 뒤 30분 안에만 됩니다.</span>
+    </form>
+    <p class="hint" style="margin:0;">잃어버렸으면 시스템 관리자에게 본인 확인 뒤 '재발급 코드'를 받아 로그인 화면의 '인증서를 잃어버렸어요'에서 다시 만드세요. 2단계 인증(OTP)을 켰으면 인증 앱 번호로도 됩니다.</p>
+  </section>
+  <section class="panel flush" th:unless="${#lists.isEmpty(history)}">
+    <div class="panel-head"><h2>인증서 이력</h2></div>
+    <div class="table-wrap"><table class="list">
+      <thead><tr><th scope="col">일련번호</th><th scope="col">상태</th><th scope="col">등록</th><th scope="col">폐기</th></tr></thead>
+      <tbody><tr th:each="h : ${history}">
+        <td style="font-family:monospace" th:text="${#strings.substring(h.get('serial'), 0, 12)} + '…'"></td>
+        <td th:text="${h.get('status') == 'ACTIVE'} ? '사용 중' : '폐기'"></td>
+        <td th:text="${h.get('issueReason')}"></td>
+        <td th:text="${h.get('revokeReason')}"></td>
+      </tr></tbody>
+    </table></div>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

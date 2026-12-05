@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('인증서 확인')}"></head>
+<body>
+<main class="page" style="max-width:600px; margin:50px auto;">
+  <th:block th:if="${mode == 'verify'}">
+    <h1>인증서 확인</h1>
+    <p class="hint" th:text="${days} + '일마다 등록한 인증서로 한 번 더 확인합니다. 인증서 파일을 고르고 인증서 비밀번호를 넣으세요.'">안내</p>
+  </th:block>
+  <th:block th:if="${mode == 'register'}">
+    <h1 th:text="${recover} ? '인증서 다시 만들기' : '인증서 등록'">인증서 등록</h1>
+    <p class="hint" th:if="${!recover}">이 계정에는 아직 로그인 인증서가 없습니다. 지금 만들어 두면 이후 <b th:text="${days}">10</b>일마다 이 인증서로 확인합니다.</p>
+    <p class="hint" th:if="${recover}">확인을 마쳤습니다. 새 인증서를 만들면 예전 인증서는 바로 못 쓰게 됩니다.</p>
+    <ul class="hint" style="line-height:1.8;">
+      <li>인증서 비밀번호는 로그인 비밀번호와 다르게 정하세요. 서버에 저장되지 않아 관리자도 알 수 없습니다.</li>
+      <li>만든 인증서 파일(.hjncert)은 USB 등에 보관하세요. 잃어버리면 관리자에게 본인 확인 뒤 재발급 코드를 받아 다시 만듭니다.</li>
+      <li>여러 사람이 쓰는 PC에서는 '이 PC에도 저장'을 고르지 마세요.</li>
+    </ul>
+  </th:block>
+  <div id="cert-msg" class="alert" role="alert" hidden></div>
+
+  <div id="cert-app" th:attr="data-mode=${mode}, data-login=${loginId}, data-challenge=${challenge}, data-verify=@{/login/cert/verify}, data-register=@{/login/cert/register}">
+    <form class="panel" th:action="@{/login/cert}" method="post" style="gap:12px;">
+      <p style="margin:0;"><b th:text="${userName}">이름</b> (<span th:text="${loginId}">아이디</span>)
+        <span th:if="${info != null and mode == 'verify'}" class="muted" th:text="' · 인증서 ' + ${#strings.substring(info.serial, 0, 8)} + '…'"></span></p>
+      <th:block th:if="${mode == 'verify'}">
+        <div class="field"><label for="cf">인증서 파일</label><input id="cf" name="certFile" type="file" accept=".hjncert,application/json" class="input"></div>
+        <label id="cert-saved" hidden style="display:flex; gap:8px; align-items:center;"><input type="checkbox" name="useSaved" value="1" checked> 이 PC에 저장한 인증서 쓰기 (파일을 고르면 파일이 먼저)</label>
+        <div class="field"><label for="cp">인증서 비밀번호</label><input id="cp" name="certPassword" type="password" class="input" autocomplete="off" required autofocus></div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-lg">확인</button></div>
+      </th:block>
+      <th:block th:if="${mode == 'register'}">
+        <div class="field"><label for="np">인증서 비밀번호 (10자 이상)</label><input id="np" name="certPassword" type="password" class="input" autocomplete="new-password" minlength="10" required autofocus></div>
+        <div class="field"><label for="np2">인증서 비밀번호 확인</label><input id="np2" name="certPassword2" type="password" class="input" autocomplete="new-password" minlength="10" required></div>
+        <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" name="keepHere" value="1"> 이 PC(브라우저)에도 저장 — 혼자 쓰는 PC에서만</label>
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-lg">인증서 만들고 내려받기</button></div>
+        <a id="cert-next" class="btn btn-outline btn-lg" href="/" hidden>계속</a>
+      </th:block>
+    </form>
+  </div>
+  <p th:if="${mode == 'verify'}"><a th:href="@{/login/cert/recover}">인증서를 잃어버렸거나 비밀번호를 잊었어요</a></p>
+  <form th:action="@{/logout}" method="post"><button type="submit" class="btn btn-plain">로그아웃</button></form>
+  <script th:src="@{/js/cert.js}"></script>
+</main>
+</body>
+</html>

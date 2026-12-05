@@ -28,6 +28,9 @@ app:
   # 시스템 관리 POST 전 비밀번호 재확인은 끄고(관리 화면 시험이 많음), 따로 시험한다. 휴면 잠금 일정도 끔
   security:
     reauth-minutes: 0
+    # 로그인 인증서는 LoginCertTest 에서만 켠다 (다른 시험은 비밀번호 로그인 뒤 바로 화면을 본다)
+    cert:
+      enabled: false
     dormant-cron: "-"
   desk:
     loan-cron: "-"

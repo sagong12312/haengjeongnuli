@@ -77,6 +77,12 @@
                 <form th:action="@{/admin/users/{id}/otp-reset(id=${u.userId})}" method="post" style="margin:0;"
                       data-confirm="본인 확인을 마쳤나요? 이 직원의 2단계 인증을 초기화합니다.">
                   <button type="submit" class="btn btn-plain btn-sm" th:attr="aria-label=${u.userName} + ' 2단계 인증 초기화'">OTP 초기화</button></form>
+                <form th:action="@{/admin/users/{id}/cert-code(id=${u.userId})}" method="post" style="margin:0;"
+                      data-confirm="본인 확인(신분증 등)을 마쳤나요? 24시간짜리 1회용 인증서 재발급 코드를 만듭니다.">
+                  <button type="submit" class="btn btn-plain btn-sm" th:attr="aria-label=${u.userName} + ' 인증서 재발급 코드'">인증서 재발급 코드</button></form>
+                <form th:action="@{/admin/users/{id}/cert-revoke(id=${u.userId})}" method="post" style="margin:0;"
+                      data-confirm="이 직원의 로그인 인증서를 폐기합니다. 다음 로그인 때 새로 등록해야 합니다.">
+                  <button type="submit" class="btn btn-plain btn-sm" th:attr="aria-label=${u.userName} + ' 인증서 폐기'">인증서 폐기</button></form>
                 <form th:if="${u.locked}" th:action="@{/admin/users/{id}/unlock(id=${u.userId})}" method="post" style="margin:0;">
                   <button type="submit" class="btn btn-outline" style="height:40px; font-size:16px; padding:0 12px;">잠금 해제</button>
                 </form>

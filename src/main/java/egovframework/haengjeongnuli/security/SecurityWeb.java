@@ -53,9 +53,11 @@ public final class SecurityWeb {
     @Component
     public static class LoginHook {
         private final SecurityService service;
+        private final LoginCertService certs;
 
-        public LoginHook(SecurityService service) {
+        public LoginHook(SecurityService service, LoginCertService certs) {
             this.service = service;
+            this.certs = certs;
         }
 
         @EventListener
@@ -67,6 +69,12 @@ public final class SecurityWeb {
             HttpServletRequest req = attrs == null ? null : attrs.getRequest();
             if (req != null && service.otpEnabled(u.getLoginId())) {
                 req.getSession(true).setAttribute(OTP_PENDING, Instant.now());
+            }
+            // 인증서: 없으면 등록, 마지막 인증이 정한 날수보다 오래됐으면 서명 (OTP 다음 단계)
+            String mode = req == null ? null : certs.modeAfterLogin(u.getLoginId());
+            if (mode != null) {
+                req.getSession(true).setAttribute(LoginCertService.PENDING, mode);
+                req.getSession(true).setAttribute(LoginCertService.PENDING_AT, Instant.now());
             }
             if (req != null) {
                 service.alertIfNewIp(u, req.getRemoteAddr());
@@ -110,6 +118,34 @@ public final class SecurityWeb {
                 return true;
             }
             response.sendRedirect(request.getContextPath() + "/login/otp");
+            return false;
+        }
+    }
+
+    /** 인증서 단계(등록·열흘마다 서명)를 마치기 전에는 다른 화면을 못 쓴다. 15분 안에 마쳐야 한다 */
+    @Component
+    public static class CertGate implements HandlerInterceptor {
+        static final long PENDING_SECONDS = 900;
+
+        @Override
+        public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+            HttpSession s = request.getSession(false);
+            if (s == null || s.getAttribute(LoginCertService.PENDING) == null || s.getAttribute(OTP_PENDING) != null) {
+                return true;
+            }
+            String p = request.getRequestURI().substring(request.getContextPath().length());
+            if (staticPath(p)) {
+                return true;
+            }
+            if (!(s.getAttribute(LoginCertService.PENDING_AT) instanceof Instant at) || at.isBefore(Instant.now().minusSeconds(PENDING_SECONDS))) {
+                logout(request);
+                response.sendRedirect(request.getContextPath() + "/login?error=cert_timeout");
+                return false;
+            }
+            if (p.equals("/login/cert") || p.startsWith("/login/cert/") || p.equals("/logout")) {
+                return true;
+            }
+            response.sendRedirect(request.getContextPath() + "/login/cert");
             return false;
         }
     }

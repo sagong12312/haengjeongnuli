@@ -14,6 +14,8 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final PasswordAgeInterceptor passwordAgeInterceptor;
     private final egovframework.haengjeongnuli.security.SecurityWeb.OtpGate otpGate;
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.security.SecurityWeb.CertGate certGate;
     private final egovframework.haengjeongnuli.security.SecurityWeb.Reauth reauth;
     private final egovframework.haengjeongnuli.security.SecurityWeb.DownloadReason downloadReason;
 
@@ -53,6 +55,8 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(externalAccessGate).addPathPatterns("/**");
         // 2단계 인증을 마치기 전에는 아무 화면도 못 쓴다 (비밀번호 만료 안내보다 먼저)
         registry.addInterceptor(otpGate).addPathPatterns("/**");
+        // 그다음 로그인 인증서 (첫 등록·열흘마다 서명)
+        registry.addInterceptor(certGate).addPathPatterns("/**");
         // 시스템 관리 화면에서 바꾸는 요청은 최근에 비밀번호를 다시 확인했어야 한다
         registry.addInterceptor(reauth).addPathPatterns("/admin/**");
         // 개인정보가 든 파일은 사유를 적어야 내려받는다
@@ -60,7 +64,7 @@ public class WebConfig implements WebMvcConfigurer {
                 "/hygiene/sanctions.csv", "/vehicles/*/logs.csv");
         registry.addInterceptor(passwordAgeInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/mypage/password", "/login", "/login/otp", "/logout", "/error", "/error/**",
+                .excludePathPatterns("/mypage/password", "/login", "/login/otp", "/login/cert", "/login/cert/**", "/logout", "/error", "/error/**",
                         "/css/**", "/js/**", "/fonts/**", "/favicon.ico", "/h2-console/**");
         // 강제 안티바이러스 프로그램을 설치하지 않으면 업무 화면을 못 쓴다 (비밀번호 바꾸기가 먼저)
         registry.addInterceptor(securityAppGate).addPathPatterns("/**");

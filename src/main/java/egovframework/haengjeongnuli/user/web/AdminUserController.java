@@ -105,7 +105,7 @@ public class AdminUserController {
                 if (u.isAdmin()) {
                     privilege(u.getUserId(), "시스템 관리자 권한으로 계정 생성");
                 }
-                ra.addFlashAttribute("message", u.getUserName() + "(" + u.getLoginId() + ") 계정을 만들었습니다. 초기 비밀번호를 본인에게 따로 전달하세요.");
+                ra.addFlashAttribute("message", u.getUserName() + "(" + u.getLoginId() + ") 계정을 만들었습니다. 초기 비밀번호를 본인에게 따로 전달하세요. 첫 로그인 때 본인이 로그인 인증서를 만들어 등록합니다.");
                 return "redirect:/admin/users";
             } catch (IllegalStateException e) {
                 result.rejectValue("loginId", "duplicate", "이미 있는 아이디입니다.");
