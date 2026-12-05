@@ -243,6 +243,94 @@
           서식 구성: 개인정보 처리 방법에 관한 고시 별지 제8호 서식 참고. 기관 고유 서식이 있으면 그것을 쓰세요.</p>
       </th:block>
 
+      <!-- ===================================================== 사망신고서 -->
+      <th:block th:if="${f.id() == 'death-report'}">
+        <h1>사 망 신 고 서</h1>
+        <p class="org">( &nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일) · 사망 사실을 안 날부터 1개월 이내</p>
+        <table>
+          <tr><th rowspan="5">①<br>사망자</th><th>성명</th><td></td><th>성별</th><td class="opts"><span><i class="box"></i>남</span><span><i class="box"></i>여</span></td></tr>
+          <tr><th>행정등록번호</th><td colspan="3"></td></tr>
+          <tr><th>등록기준지</th><td colspan="3"></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+          <tr><th>사망 일시</th><td colspan="3">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일 &nbsp;&nbsp;&nbsp;&nbsp;시 &nbsp;&nbsp;&nbsp;&nbsp;분</td></tr>
+          <tr><th rowspan="2">②<br>사망 장소</th><th>주소</th><td colspan="3"></td></tr>
+          <tr><th>구분</th><td colspan="3" class="opts"><span><i class="box"></i>주택</span><span><i class="box"></i>의료기관</span><span><i class="box"></i>사회복지시설</span><span><i class="box"></i>공공시설</span><span><i class="box"></i>도로</span><span><i class="box"></i>기타</span></td></tr>
+          <tr><th colspan="2">③ 기타사항</th><td colspan="3" class="tall"></td></tr>
+          <tr><th rowspan="4">④<br>신고인</th><th>성명</th><td></td><th>사망자와 관계</th><td></td></tr>
+          <tr><th>자격</th><td colspan="3" class="opts"><span><i class="box"></i>동거 친족</span><span><i class="box"></i>비동거 친족</span><span><i class="box"></i>동거자</span><br><span><i class="box"></i>사망장소 관리인</span><span><i class="box"></i>동장·통장·이장</span><span><i class="box"></i>기타</span></td></tr>
+          <tr><th>행정등록번호</th><td></td><th>전화</th><td></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+          <tr><th colspan="2">⑤ 첨부서류</th><td colspan="3" class="opts"><span><i class="box"></i>진단서</span><span><i class="box"></i>검안서</span><span><i class="box"></i>그 밖의 증명서면 (사유: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span></td></tr>
+        </table>
+        <p class="signline" style="margin-top:.8em">신고인 <span class="line"></span>(서명 또는 인)</p>
+        <p class="to" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+        <table class="staff">
+          <tr><th>신분증 확인</th><td><i class="box"></i>확인</td><th>접수일</th><td></td><th>담당자</th><td class="sign">(인)</td></tr>
+        </table>
+        <p class="foot">※ 동거 친족이 신고 의무자입니다. 기한을 넘기면 과태료(5만원 이하)가 부과될 수 있습니다. 진단서·검안서를 낼 수 없으면 사유를 ③에 적으세요.<br>
+          신고인 신분증을 보여 주세요. 항목 기준: 가족관계의 등록 등에 관한 법률 제84조·제85조·제122조. 법정 서식이 따로 있으면 그것을 쓰세요.</p>
+      </th:block>
+
+      <!-- ===================================================== 출생신고서 -->
+      <th:block th:if="${f.id() == 'birth-report'}">
+        <h1>출 생 신 고 서</h1>
+        <p class="org">( &nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일) · 출생 후 1개월 이내</p>
+        <table>
+          <tr><th rowspan="6">①<br>출생자</th><th>성명</th><td>(한글) <br>(한자)</td><th>본 (한자)</th><td></td></tr>
+          <tr><th>성별</th><td class="opts"><span><i class="box"></i>남</span><span><i class="box"></i>여</span></td><th>구분</th><td class="opts"><span><i class="box"></i>혼인 중 출생</span><br><span><i class="box"></i>혼인 외 출생</span></td></tr>
+          <tr><th>출생 일시</th><td colspan="3">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일 &nbsp;&nbsp;&nbsp;&nbsp;시 &nbsp;&nbsp;&nbsp;&nbsp;분 (24시각제)</td></tr>
+          <tr><th>출생 장소</th><td colspan="3" class="opts"><span><i class="box"></i>자택</span><span><i class="box"></i>병원</span><span><i class="box"></i>기타</span> &nbsp;주소:</td></tr>
+          <tr><th>등록기준지</th><td colspan="3"></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+          <tr><th rowspan="2">②<br>부</th><th>성명</th><td></td><th>본 (한자)</th><td></td></tr>
+          <tr><th>행정등록번호</th><td colspan="3"></td></tr>
+          <tr><th rowspan="2">③<br>모</th><th>성명</th><td></td><th>본 (한자)</th><td></td></tr>
+          <tr><th>행정등록번호</th><td colspan="3"></td></tr>
+          <tr><th colspan="2">④ 자녀의 성·본</th><td colspan="3">혼인신고 때 모의 성·본을 따르기로 협의했습니까? <span class="opts"><span><i class="box"></i>예</span><span><i class="box"></i>아니요</span></span></td></tr>
+          <tr><th colspan="2">⑤ 기타사항</th><td colspan="3" class="tall"></td></tr>
+          <tr><th rowspan="3">⑥<br>신고인</th><th>성명</th><td></td><th>자격</th><td class="opts"><span><i class="box"></i>부</span><span><i class="box"></i>모</span><span><i class="box"></i>동거 친족</span><span><i class="box"></i>기타</span></td></tr>
+          <tr><th>행정등록번호</th><td></td><th>전화</th><td></td></tr>
+          <tr><th>주소</th><td colspan="3"></td></tr>
+          <tr><th colspan="2">⑦ 첨부서류</th><td colspan="3" class="opts"><span><i class="box"></i>출생증명서</span><span><i class="box"></i>그 밖의 출생 사실 증명서면</span></td></tr>
+        </table>
+        <p class="signline" style="margin-top:.8em">신고인 <span class="line"></span>(서명 또는 인)</p>
+        <p class="to" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+        <table class="staff">
+          <tr><th>신분증 확인</th><td><i class="box"></i>확인</td><th>접수일</th><td></td><th>담당자</th><td class="sign">(인)</td></tr>
+        </table>
+        <p class="foot">※ 기한을 넘기면 과태료(5만원 이하)가 부과될 수 있습니다. 이름에 쓸 수 있는 한자는 인명용 한자로 한정됩니다.<br>
+          항목 기준: 가족관계의 등록 등에 관한 법률 제44조·제122조. 법정 서식이 따로 있으면 그것을 쓰세요. 접수 후 행정누리 → 행정등록부 → 출생 등록으로 입력합니다.</p>
+      </th:block>
+
+      <!-- ===================================================== 혼인신고서 -->
+      <th:block th:if="${f.id() == 'marriage-report'}">
+        <h1>혼 인 신 고 서</h1>
+        <p class="org">( &nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일) · 신고한 날부터 혼인의 효력이 생깁니다</p>
+        <table>
+          <tr><th colspan="3" style="text-align:center">남편 (부)</th><th colspan="2" style="text-align:center">아내 (처)</th></tr>
+          <tr><th rowspan="5">①<br>혼인<br>당사자</th><th>성명 / 본</th><td></td><th>성명 / 본</th><td></td></tr>
+          <tr><th>출생연월일</th><td></td><th>출생연월일</th><td></td></tr>
+          <tr><th>행정등록번호</th><td></td><th>행정등록번호</th><td></td></tr>
+          <tr><th>등록기준지</th><td></td><th>등록기준지</th><td></td></tr>
+          <tr><th>주소·전화</th><td></td><th>주소·전화</th><td></td></tr>
+          <tr><th rowspan="2">②<br>부모</th><th>부 성명</th><td></td><th>부 성명</th><td></td></tr>
+          <tr><th>모 성명</th><td></td><th>모 성명</th><td></td></tr>
+          <tr><th colspan="2">③ 자녀의 성·본</th><td colspan="3">자녀의 성·본을 모의 성·본으로 하는 협의를 했습니까? <span class="opts"><span><i class="box"></i>예 (협의서 첨부)</span><span><i class="box"></i>아니요</span></span></td></tr>
+          <tr><th colspan="2">④ 근친혼 여부</th><td colspan="3">혼인 당사자는 민법 제809조제1항의 근친혼에 해당하지 않습니다. <span class="opts"><span><i class="box"></i>확인</span></span></td></tr>
+          <tr><th colspan="2">⑤ 기타사항</th><td colspan="3" class="tall"></td></tr>
+          <tr><th colspan="2">⑥ 신고인 서명</th><td>남편 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(서명 또는 인)</td><td colspan="2">아내 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(서명 또는 인)</td></tr>
+          <tr><th rowspan="2">⑦<br>증인<br><small>(성년)</small></th><th>성명 / 서명</th><td>(서명 또는 인)</td><th>성명 / 서명</th><td>(서명 또는 인)</td></tr>
+          <tr><th>행정등록번호·주소</th><td></td><th>행정등록번호·주소</th><td></td></tr>
+          <tr><th colspan="2">⑧ 제출인</th><td colspan="3" class="opts"><span><i class="box"></i>두 사람 모두 출석</span><span><i class="box"></i>한 사람만 출석 (나오지 않은 사람의 신분증 또는 인감증명서 확인)</span></td></tr>
+        </table>
+        <p class="to" style="margin-top:.8em" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+        <table class="staff">
+          <tr><th>신분증 확인</th><td><i class="box"></i>남편 <i class="box"></i>아내</td><th>접수일</th><td></td><th>담당자</th><td class="sign">(인)</td></tr>
+        </table>
+        <p class="foot">※ 성년 증인 2명이 서명해야 합니다 (친족이 아니어도 됨). 신고기간은 없으며, 신고해야 혼인이 성립합니다.<br>
+          항목 기준: 가족관계의 등록 등에 관한 법률 제71조, 민법 제812조·제809조. 법정 서식이 따로 있으면 그것을 쓰세요.</p>
+      </th:block>
+
       <!-- ===================================================== 전자민원 이용 안내문 -->
       <th:block th:if="${f.id() == 'epetition-guide'}">
         <div class="poster">

@@ -41,6 +41,9 @@ public class CounterFormController {
             new Form("xfer-slip", "휴대폰으로 공동인증서 옮기기 안내 쪽지", "PC의 공동인증서를 휴대폰 전자민원으로 옮기는 순서 (12자리 인증번호)", List.of(4, 8)),
             new Form("npki-unlink", "공동인증서 연결 해지 신청서", "전자민원에 연결한 공동인증서를 창구에서 끊을 때 (분실·변경)", List.of(1, 2)),
             new Form("privacy-request", "개인정보 열람·정정·삭제·처리정지 요구서", "개인정보 보호법 제35~37조 권리 행사 (고시 별지 제8호 서식 구성)", List.of(1, 2)),
+            new Form("death-report", "사망신고서", "사망 사실을 안 날부터 1개월 이내 (가족관계등록법 제84조·제85조 항목 기준)", List.of(1, 2)),
+            new Form("birth-report", "출생신고서", "출생 후 1개월 이내 (가족관계등록법 제44조 항목 기준)", List.of(1)),
+            new Form("marriage-report", "혼인신고서", "성년 증인 2명 서명 (가족관계등록법 제71조, 민법 제812조 항목 기준)", List.of(1)),
             new Form("epetition-guide", "전자민원 이용 안내문", "창구·게시판에 붙이는 인터넷 증명서 발급 안내", List.of(1, 2)));
 
     private final PersonRegService persons;
