@@ -167,7 +167,10 @@ public class CitizenCertService {
     private egovframework.haengjeongnuli.cmm.org.OrgService org;
     @org.springframework.beans.factory.annotation.Autowired
     private NpkiRevocation revocation;
-    private final Set<TrustAnchor> anchors;
+    private final Set<TrustAnchor> anchors = ConcurrentHashMap.newKeySet();
+    private final String trustDir;
+    @Value("${haengjeongnuli.npki.fetch-root4:true}")
+    private boolean fetchRoot4 = true;
     private final Map<String, Challenge> challenges = new ConcurrentHashMap<>();
 
     public CitizenCertService(CitizenCertMapper mapper, PersonRegService persons, CertDocService docs, CertService certs,
@@ -177,7 +180,20 @@ public class CitizenCertService {
         this.docs = docs;
         this.certs = certs;
         this.forms = forms;
-        this.anchors = loadAnchors(trustDir);
+        this.trustDir = trustDir == null ? "" : trustDir.trim();
+        this.anchors.addAll(loadAnchors(trustDir));
+    }
+
+    /** 신뢰 폴더를 쓰는데 KISA RootCA 4 가 없으면 인증기관 디렉터리에서 받아 둔다 (지문 고정, 시작을 막지 않게 뒤에서) */
+    @jakarta.annotation.PostConstruct
+    void fetchRootCa4() {
+        if (anchors.isEmpty() || !fetchRoot4 || revocation == null) return;
+        Thread t = new Thread(() -> {
+            X509Certificate c = NpkiRootCa4.ensure(Path.of(trustDir), revocation::ldapGet);
+            if (c != null) anchors.add(new TrustAnchor(c, null));
+        }, "npki-rootca4");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** 공인 루트 확인을 하는지 (trust-dir 에 인증기관 인증서가 있는지) */
@@ -463,15 +479,26 @@ public class CitizenCertService {
         if (cert.getBasicConstraints() >= 0) throw bad("bad_cert", "인증기관 인증서는 쓸 수 없습니다.");
         if (!anchors.isEmpty()) {
             try {
-                var path = CertificateFactory.getInstance("X.509").generateCertPath(List.of(cert));
-                PKIXParameters params = new PKIXParameters(anchors);
-                params.setRevocationEnabled(false);
-                CertPathValidator.getInstance("PKIX").validate(path, params);
-            } catch (Exception e) {
-                throw bad("untrusted_cert", "공인 인증기관이 발급한 공동인증서가 아닙니다.");
+                validatePath(List.of(cert));
+            } catch (Exception direct) {
+                // 발급 인증기관 인증서가 신뢰 폴더에 없으면 인증서에 적힌 주소(AIA)에서 받아 최상위인증기관까지 확인
+                X509Certificate issuer = revocation == null ? null : revocation.issuerFromAia(cert);
+                try {
+                    if (issuer == null) throw direct;
+                    validatePath(List.of(cert, issuer));
+                } catch (Exception e) {
+                    throw bad("untrusted_cert", "공인 인증기관이 발급한 공동인증서가 아닙니다.");
+                }
             }
         }
         return cert;
+    }
+
+    private void validatePath(List<X509Certificate> chain) throws Exception {
+        var path = CertificateFactory.getInstance("X.509").generateCertPath(chain);
+        PKIXParameters params = new PKIXParameters(Set.copyOf(anchors));
+        params.setRevocationEnabled(false);
+        CertPathValidator.getInstance("PKIX").validate(path, params);
     }
 
     /** 폐지·효력정지 확인: 폐지면 거절, 확인을 못 하면 strict 일 때만 거절 */

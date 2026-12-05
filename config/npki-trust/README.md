@@ -15,10 +15,16 @@
 | signGATE_CA7.der | signGATE CA7 | 76:0F:B5:F7:4B:51:E8:A4:C8:A7:BD:F6:58:3B:E2:10:67:00:40:43:B0:E0:04:4B:AD:D7:04:7D:66:86:D9:04 |
 | yessignCA_Class_4.der | yessignCA Class 4 | 1F:E7:5C:C6:57:B7:B3:57:1F:15:6B:CC:F6:51:C4:77:4C:80:C6:24:22:CE:60:AD:EA:B2:31:63:F0:28:EC:51 |
 
-## 주의: RootCA 4 도 넣어야 합니다
-위 인증서는 2026년 4월부터 쓰는 **새 체계(RootCA 5, RSA 3072)** 입니다. 지금 많이 쓰는 공동인증서는 아직 **KISA RootCA 4** 아래 인증기관(예: yessignCA Class 2·3, signGATE CA5·6 등)이 발급한 것입니다.
-RootCA 4 와 그 인증기관 인증서를 이 폴더에 함께 넣기 전에 trust-dir 를 켜면, 기존 인증서가 '공인 인증기관이 발급한 공동인증서가 아닙니다' 로 거절됩니다.
-KISA 사이트의 신뢰목록 화면(인증서 내려받기)이 점검 중이라 RootCA 4 는 받지 못했습니다. 점검이 끝나면 같은 사이트 '신뢰목록'에서 받아 이 폴더에 .der 로 넣으세요.
+## RootCA 4 (지금 쓰이는 인증서) 는 운영 서버가 자동으로 받습니다
+지금 많이 쓰는 공동인증서는 **KISA RootCA 4** 아래 인증기관(예: yessignCA Class 2·3, signGATE CA5·6 등)이 발급했습니다.
+KISA 누리집의 신뢰목록이 점검 중이라 파일로 받을 수 없어, 행정누리가 시작할 때 이 폴더에 RootCA 4 가 없으면
+다섯 공인 인증기관 디렉터리(LDAP 389: ldap.signgate.com, ds.yessign.or.kr, dir.signkorea.com, dir.crosscert.com, ldap.tradesign.net)에서 받아
+`KISA_RootCA_4.der` 로 저장합니다.
+
+- LDAP 은 암호화되지 않으므로 공개된 SHA-256 지문 `A002FF556C601863B08B9AA33A8E6666E97E72BBE552F66EB9F2395C68C7BC98` 과 같을 때만 저장합니다(자체 서명도 확인). 끄려면 `haengjeongnuli.npki.fetch-root4=false`.
+- 인증기관 인증서(CA4 세대 등)는 폴더에 없어도, 사용자 인증서에 적힌 발급기관 주소(AIA)에서 받아 서명을 확인한 뒤 최상위인증기관까지 검증합니다.
+- **켠 뒤 로그에서 `KISA RootCA 4 를 ... 저장했습니다` 를 확인하세요.** `받지 못했습니다` 경고가 나오면 서버에서 위 주소의 389 포트로 나갈 수 없는 것이므로,
+  방화벽을 열거나 RootCA 4 파일을 직접 이 폴더에 넣을 때까지 trust-dir 를 다시 비워 두세요(기존 인증서가 거절됩니다).
 
 ## 켜는 방법
 ```

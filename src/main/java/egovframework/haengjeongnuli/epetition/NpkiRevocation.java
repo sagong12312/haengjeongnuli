@@ -151,6 +151,16 @@ public class NpkiRevocation {
 
     /* ------------------------------------------------------------------ 발급기관 인증서 */
 
+    /** 인증서의 AIA(caIssuers) 주소에서 발급기관 인증서를 받아 서명을 확인해 돌려줌. 못 받으면 null */
+    public X509Certificate issuerFromAia(X509Certificate cert) {
+        return issuerOf(cert, Set.of());
+    }
+
+    /** ldap://host:port/dn?attr 에서 인증서 바이트 (기본 속성 cACertificate;binary) */
+    public byte[] ldapGet(String url) throws Exception {
+        return ldap(url, "cACertificate;binary");
+    }
+
     private X509Certificate issuerOf(X509Certificate cert, Set<TrustAnchor> anchors) {
         for (TrustAnchor a : anchors) {
             X509Certificate c = a.getTrustedCert();
