@@ -27,6 +27,8 @@ KISA 누리집의 신뢰목록이 점검 중이라 파일로 받을 수 없어, 
   방화벽을 열거나 RootCA 4 파일을 직접 이 폴더에 넣을 때까지 trust-dir 를 다시 비워 두세요(기존 인증서가 거절됩니다).
 
 ## 켜는 방법
+start-all·update-all 에 `-NpkiTrust` 를 붙여 한 번 켜면 됩니다. RootCA 4 를 받아 이 폴더에 저장하면 다음부터는 옵션 없이도 저절로 켜집니다.
 ```
-haengjeongnuli.npki.trust-dir=C:/haengjeongnuli/config/npki-trust
+C:\haengjeongnuli\scripts\update-all.bat -NpkiTrust
 ```
+직접 실행할 때는 `haengjeongnuli.npki.trust-dir`(환경변수 `HAENGJEONGNULI_NPKI_TRUST_DIR`)에 이 폴더를 지정합니다.

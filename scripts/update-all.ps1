@@ -16,7 +16,8 @@ param(
     # start-all 로 그대로 넘기는 옵션
     [switch]$ThisPcOnly,
     [switch]$Internet,
-    [string]$PublicHost = ''
+    [string]$PublicHost = '',
+    [switch]$NpkiTrust
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,4 +104,5 @@ $startArgs = @{ EPetitionDir = $EPetitionDir }
 if ($ThisPcOnly) { $startArgs.ThisPcOnly = $true }
 if ($Internet) { $startArgs.Internet = $true }
 if ($PublicHost -ne '') { $startArgs.PublicHost = $PublicHost }
+if ($NpkiTrust) { $startArgs.NpkiTrust = $true }
 & (Join-Path $PSScriptRoot 'start-all.ps1') @startArgs

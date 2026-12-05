@@ -22,7 +22,9 @@ param(
     # 집 밖 인터넷에서도 열기 (공유기 포트포워딩 필요). 행정누리는 밖에서 2단계 인증을 켠 직원만 쓴다
     [switch]$Internet,
     # 밖에서 쓸 주소: 집 공인 IP 또는 DDNS 이름(예: myhome.iptime.org). 인증서에 넣는다
-    [string]$PublicHost = ''
+    [string]$PublicHost = '',
+    # 전자민원 공동인증서가 공인 인증기관(KISA) 발급인지 확인 켜기. 한 번 켜서 KISA RootCA 4 를 받아 두면 다음부터는 저절로 켜짐
+    [switch]$NpkiTrust
 )
 
 $ErrorActionPreference = 'Stop'
@@ -217,6 +219,18 @@ $env:TLS_PFX_FILE = $p12
 $env:TLS_PFX_PASSPHRASE = $tlsPass
 $env:COOKIE_SECURE = 'true'
 $env:ORG_NAME = $OrgName
+# 공동인증서 공인 인증기관 확인: -NpkiTrust 로 켜거나, RootCA 4 를 이미 받아 두었으면 저절로 켠다
+$npkiDir = Join-Path $nuriDir 'config\npki-trust'
+if ($NpkiTrust -or (Test-Path (Join-Path $npkiDir 'KISA_RootCA_4.der'))) {
+    $env:HAENGJEONGNULI_NPKI_TRUST_DIR = $npkiDir
+    Write-Host "공동인증서 공인 인증기관 확인: 켜짐 ($npkiDir)"
+    if (-not (Test-Path (Join-Path $npkiDir 'KISA_RootCA_4.der'))) {
+        Write-Host '  KISA RootCA 4 를 인증기관 디렉터리에서 받아 옵니다. 행정누리 창에서 "KISA RootCA 4 를 ... 저장했습니다" 를 확인하세요.' -ForegroundColor Yellow
+        Write-Host '  "받지 못했습니다" 가 나오면 -NpkiTrust 없이 다시 켜세요 (그대로 두면 기존 공동인증서가 거절됩니다).' -ForegroundColor Yellow
+    }
+} else {
+    Remove-Item Env:HAENGJEONGNULI_NPKI_TRUST_DIR -ErrorAction SilentlyContinue
+}
 
 # cmd 창으로 띄운다. chcp 65001 은 서버가 내보내는 UTF-8 한글이 깨지지 않게 한다.
 Write-Host '행정누리 창을 엽니다...'
