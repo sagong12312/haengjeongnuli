@@ -70,6 +70,41 @@ public class CivilForm {
     /** 담당자 아이디 (화면에서 직원 목록으로 고른다) */
     private String staffId;
     private boolean privacyConsent;
+    /** 제3자 제공 동의 (선택): 관계 기관 이송·협조 때 제공 */
+    private boolean thirdPartyConsent;
+    /** 민감정보 처리 동의 (선택): 건강·장애 등 */
+    private boolean sensitiveConsent;
+    /** 만족도 조사·민원서비스 평가 기관 제공 동의 (선택) */
+    private boolean surveyConsent;
+    /** 신청인이 만 14세 미만이면 법정대리인 동의 (개인정보 보호법 제22조의2) */
+    private boolean minor;
+    private String guardianName;
+    private String guardianPhone;
+    private boolean guardianConsent;
+
+    @AssertTrue(message = "만 14세 미만이면 법정대리인의 이름·연락처와 법정대리인 동의를 받아야 합니다 (개인정보 보호법 제22조의2).")
+    public boolean isGuardianOk() {
+        if (!minor) {
+            return true;
+        }
+        return guardianName != null && !guardianName.isBlank() && guardianName.trim().length() <= 100
+                && egovframework.haengjeongnuli.cmm.text.PhoneNumbers.phone(guardianPhone) != null && guardianConsent;
+    }
+
+    public boolean isThirdPartyConsent() { return thirdPartyConsent; }
+    public void setThirdPartyConsent(boolean v) { this.thirdPartyConsent = v; }
+    public boolean isSensitiveConsent() { return sensitiveConsent; }
+    public void setSensitiveConsent(boolean v) { this.sensitiveConsent = v; }
+    public boolean isSurveyConsent() { return surveyConsent; }
+    public void setSurveyConsent(boolean v) { this.surveyConsent = v; }
+    public boolean isMinor() { return minor; }
+    public void setMinor(boolean v) { this.minor = v; }
+    public String getGuardianName() { return guardianName; }
+    public void setGuardianName(String v) { this.guardianName = v; }
+    public String getGuardianPhone() { return guardianPhone; }
+    public void setGuardianPhone(String v) { this.guardianPhone = v; }
+    public boolean isGuardianConsent() { return guardianConsent; }
+    public void setGuardianConsent(boolean v) { this.guardianConsent = v; }
 
     @AssertTrue(message = "법정민원은 민원 사무를 골라야 합니다.")
     public boolean isAffairChosen() {

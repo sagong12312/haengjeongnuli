@@ -188,6 +188,14 @@ public final class RegCatalog {
                 .st("준비,예고 중,의회 제출,공포*");
         MoreRegisters.load();
         ExtraRegisters.load();
+        // 개인정보(가림 칸)가 있는 대장은 수집 근거를 함께 적는다 (공공기관 소관 업무면 동의 없이도 가능, 아니면 동의를 받았는지)
+        for (RegDef d : ALL.values()) {
+            boolean pii = d.getFields().stream().anyMatch(RegDef.Field::isPii);
+            boolean has = d.getFields().stream().anyMatch(f -> "privacyBasis".equals(f.getKey()));
+            if (pii && !has) {
+                d.f("privacyBasis|개인정보 수집 근거|S||법령에 따른 소관 업무(개인정보 보호법 제15조제1항제3호),정보주체 동의 받음,정보주체와의 계약 이행,급박한 생명·신체·재산 보호");
+            }
+        }
     }
 
     private RegCatalog() {}

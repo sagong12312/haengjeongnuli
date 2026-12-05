@@ -188,6 +188,9 @@ public class RegService implements ApplicationRunner {
         for (Field f : d.getFields()) {
             String raw = params.get("f_" + f.key());
             String val = raw == null ? "" : raw.strip().replace("\r\n", "\n");
+            if (val.isEmpty() && "privacyBasis".equals(f.key()) && !f.options().isEmpty()) {
+                val = f.options().get(0); // 고르지 않으면 공공기관 소관 업무로 기록
+            }
             if (val.isEmpty()) {
                 if (f.required()) {
                     return Result.fail(f.label() + "을(를) 적어 주세요.");

@@ -317,3 +317,19 @@
   });
   show();
 })();
+
+// 동의 '모두' 체크 (각 항목은 따로 남는다)
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-check-all]'), function (all) {
+    var group = all.getAttribute('data-check-all');
+    var items = document.querySelectorAll('[data-consent="' + group + '"]');
+    all.addEventListener('change', function () {
+      Array.prototype.forEach.call(items, function (i) { i.checked = all.checked; });
+    });
+    Array.prototype.forEach.call(items, function (i) {
+      i.addEventListener('change', function () {
+        all.checked = Array.prototype.every.call(items, function (x) { return x.checked; });
+      });
+    });
+  });
+})();

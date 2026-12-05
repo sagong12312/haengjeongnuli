@@ -25,6 +25,8 @@
     <form th:action="@{/hr/children}" method="post" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin:0;">
       <div class="field" style="margin:0;"><label for="cn">자녀 이름</label><input id="cn" name="name" class="input" required maxlength="50"></div>
       <div class="field" style="margin:0;"><label for="cb">생년월일 (출산 예정일)</label><input id="cb" name="birth" type="date" class="input" required></div>
+      <label class="check" style="flex-basis:100%;"><input type="checkbox" name="consent" value="true" required>
+        [필수] 자녀 이름·생년월일을 육아시간·육아휴직 대상 확인에만 쓰고, 지우면 바로 없애는 데 동의합니다. (거부하면 육아시간·육아휴직 대상을 자동으로 확인할 수 없습니다)</label>
       <button type="submit" class="btn btn-outline">자녀 등록</button>
     </form>
   </section>
@@ -41,6 +43,8 @@
     </div>
     <div class="field"><label for="ar">사유 <span class="req">*</span></label>
       <textarea id="ar" name="reason" class="textarea" rows="2" required minlength="2" maxlength="1000" placeholder="예: 자녀 양육"></textarea></div>
+    <label class="check"><input type="checkbox" name="sensitiveConsent" value="true">
+      [질병휴직은 필수] 건강 정보(진단서 등 민감정보)를 휴직 심사에만 쓰는 데 동의합니다 (개인정보 보호법 제23조)</label>
     <p class="hint" style="margin:0;" th:text="'육아휴직은 만 ' + ${parentalAge} + '세 이하(또는 그 나이 학년 이하) 자녀, 자녀 1명당 3년 이내입니다. 질병휴직 1년(부득이하면 1년 연장), 가족돌봄휴직 1년(재직 중 총 3년), 자기개발휴직 1년, 배우자 동반휴직 3년 이내 (지방공무원법 제63조 요지). 기관 인사 규정을 함께 확인하세요.'">안내</p>
     <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">휴직 신청</button></div>
   </form>

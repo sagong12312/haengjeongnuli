@@ -139,7 +139,7 @@ class HrLeaveTest {
         // 화면
         String page = TestUsers.mvcAs(ctx, hr).perform(get("/hr/absence")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(page).contains("휴직 관리").contains("대체휴무 부여").contains("복직");
-        TestUsers.mvcAs(ctx, me).perform(post("/hr/children").param("name", "넷째").param("birth", LocalDate.now().minusMonths(3).toString()));
+        TestUsers.mvcAs(ctx, me).perform(post("/hr/children").param("consent", "true").param("name", "넷째").param("birth", LocalDate.now().minusMonths(3).toString()));
         assertThat(leave.children(me)).anyMatch(c -> "넷째".equals(c.get("name")));
     }
 }

@@ -86,8 +86,8 @@ public class HrLeaveController {
 
     @PostMapping("/hr/children")
     public String addChild(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String name,
-                           @RequestParam(required = false) String birth, RedirectAttributes ra) {
-        HrLeaveService.Result r = leave.addChild(name, date(birth), fresh(me));
+                           @RequestParam(required = false) String birth, @RequestParam(defaultValue = "false") boolean consent, RedirectAttributes ra) {
+        HrLeaveService.Result r = leave.addChild(name, date(birth), consent, fresh(me));
         ra.addFlashAttribute("message", r.message());
         return "redirect:/hr/absence";
     }
@@ -101,8 +101,9 @@ public class HrLeaveController {
     @PostMapping("/hr/absence")
     public String apply(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String kind, @RequestParam(required = false) String childId,
                         @RequestParam(required = false) String start, @RequestParam(required = false) String end,
-                        @RequestParam(required = false) String reason, RedirectAttributes ra) {
-        return back(leave.apply(kind, id(childId), date(start), date(end), reason, fresh(me)), ra, "휴직 신청 " + kind);
+                        @RequestParam(required = false) String reason, @RequestParam(defaultValue = "false") boolean sensitiveConsent,
+                        RedirectAttributes ra) {
+        return back(leave.apply(kind, id(childId), date(start), date(end), reason, sensitiveConsent, fresh(me)), ra, "휴직 신청 " + kind);
     }
 
     @PostMapping("/hr/absence/{id:\\d+}/{action:cancel|approve|reject|return|extend}")

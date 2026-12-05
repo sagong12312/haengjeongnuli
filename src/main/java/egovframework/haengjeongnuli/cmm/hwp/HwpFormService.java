@@ -90,7 +90,8 @@ public class HwpFormService {
         if (n.isEmpty() || n.length() > 100) {
             return new Result(false, "서식 이름을 100자 이내로 입력하세요.", null);
         }
-        String cat = category != null && HwpFormVO.CATEGORIES.contains(category) ? category : (isCertificate(n) ? "증명" : "일반");
+        String cat = category != null && HwpFormVO.CATEGORIES.contains(category) ? category
+                : (isCertificate(n) ? "증명" : n.contains("동의") ? "동의서" : "일반");
         List<String> fields = List.of();
         if (lower.endsWith(".hwp")) {
             try (InputStream in = file.getInputStream()) {

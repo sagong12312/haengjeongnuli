@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>개인정보 수집·이용·제공 동의서</title>
+  <link rel="stylesheet" th:href="@{/css/font.css}">
+  <link rel="stylesheet" th:href="@{/css/consent.css}">
+  <script th:src="@{/js/app.js}" defer></script>
+</head>
+<body>
+  <div class="no-print bar">
+    <b>개인정보 수집·이용·제공 동의서</b>
+    <span th:text="${c} != null ? '접수번호 ' + ${c.receiptNo} + ' · 받은 동의가 표시되어 있습니다 (확인·보관용)' : '빈 동의서 — 민원인이 직접 표시하고 서명합니다'">안내</span>
+    <button type="button" class="btn" data-print>인쇄</button>
+  </div>
+  <article class="sheet">
+    <h1>개인정보 수집·이용·제공 동의서</h1>
+    <p class="org" th:text="${orgName} + ' 민원 접수'">기관</p>
+    <table class="info">
+      <tr><th>접수번호</th><td th:text="${c} != null ? ${c.receiptNo} : ''"></td><th>민원 종류</th><td th:text="${c} != null ? ${c.kind.label} : ''"></td></tr>
+      <tr><th>신청인</th><td th:text="${c} != null ? ${c.applicantName} : ''"></td><th>접수일</th><td th:text="${c} != null ? ${#temporals.format(c.receivedAt, 'yyyy. M. d.')} : ''"></td></tr>
+    </table>
+    <p class="lead" th:inline="text">[[${orgName}]](이하 '기관')은 민원 처리를 위해 아래와 같이 개인정보를 처리합니다. 각 항목은 따로 동의하실 수 있으며, 선택 항목은 동의하지 않아도 민원을 접수할 수 있습니다 (개인정보 보호법 제15조·제17조·제22조·제23조).</p>
+
+    <th:block th:each="item, st : ${items}">
+      <section class="item">
+        <h2 th:text="(${st.count}) + '. ' + ${item.title()} + (${item.required()} ? ' (필수)' : ' (선택)')">항목</h2>
+        <table class="notice">
+          <tr th:each="row : ${item.rows()}"><th th:text="${row[0]}">항목</th><td th:text="${row[1]}">내용</td></tr>
+        </table>
+        <p class="choice">
+          <span class="box" th:classappend="${c != null and item.agreed()} ? 'on'">☐</span> 동의함
+          <span class="box" th:classappend="${c != null and !item.agreed() and consent != null} ? 'on'">☐</span> 동의하지 않음
+        </p>
+      </section>
+    </th:block>
+
+    <section class="item">
+      <h2>만 14세 미만 아동의 법정대리인 동의 (개인정보 보호법 제22조의2)</h2>
+      <p>신청인이 만 14세 미만이면 법정대리인이 위 내용에 동의해야 합니다.</p>
+      <table class="info">
+        <tr><th>법정대리인 이름</th><td th:text="${consent != null and consent['isMinor']} ? ${consent['guardianName']} : ''"></td><th>관계</th><td></td></tr>
+        <tr><th>연락처</th><td th:text="${consent != null and consent['isMinor']} ? ${consent['guardianPhone']} : ''"></td><th>서명</th><td></td></tr>
+      </table>
+    </section>
+
+    <p class="date" th:text="${#temporals.format(today, 'yyyy년  M월  d일')}">날짜</p>
+    <p class="sign">신청인(정보주체) &nbsp; <span class="line"></span> (서명 또는 인)</p>
+    <p class="to" th:text="${orgName} + '장 귀하'">기관장 귀하</p>
+    <p class="foot" th:text="'안내문 판 ' + ${version} + (${consent} != null ? ' · 전산 기록 ' + ${#temporals.format(consent['at'], 'yyyy-MM-dd HH:mm')} : '')">판</p>
+  </article>
+</body>
+</html>

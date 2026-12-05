@@ -263,6 +263,40 @@ public class CivilController {
         return "civil/view";
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.civil.service.CivilConsentService consentService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private egovframework.haengjeongnuli.cmm.org.OrgService orgService;
+
+    /** 빈 개인정보 동의서 (창구에서 접수 전에 받는 종이 양식) */
+    @GetMapping("/consent-form")
+    public String consentForm(@AuthenticationPrincipal LoginUser me, Model model, HttpServletResponse response) {
+        if (!me.isCounterStaff() && !me.isAdmin()) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            return "civil/denied";
+        }
+        return consentPage(null, null, model);
+    }
+
+    /** 접수한 민원의 동의서 (받은 동의가 표시된 확인·보관용) */
+    @GetMapping("/{id:\\d+}/consent-form")
+    public String consentFormOf(@AuthenticationPrincipal LoginUser me, @org.springframework.web.bind.annotation.PathVariable long id, Model model) {
+        egovframework.haengjeongnuli.civil.service.CivilComplaintVO c = visible(id, me);
+        auditService.record(AuditAction.CIVIL_VIEW, "민원 " + c.getReceiptNo(), "개인정보 동의서 출력");
+        return consentPage(c, consentService.view(id), model);
+    }
+
+    private String consentPage(egovframework.haengjeongnuli.civil.service.CivilComplaintVO c, Map<String, Object> consent, Model model) {
+        model.addAttribute("c", c);
+        model.addAttribute("consent", consent);
+        model.addAttribute("items", consentService.items(consent, orgService.get("privacyRetention")));
+        model.addAttribute("orgName", orgService.get("orgName", "○○기관"));
+        model.addAttribute("version", egovframework.haengjeongnuli.civil.service.CivilConsentService.NOTICE_VERSION);
+        model.addAttribute("today", java.time.LocalDate.now());
+        return "civil/consent-print";
+    }
+
     @PostMapping("/{id:\\d+}/assign")
     public String assign(@AuthenticationPrincipal LoginUser me, @org.springframework.web.bind.annotation.PathVariable long id,
                          @org.springframework.web.bind.annotation.RequestParam(required = false) String dept,

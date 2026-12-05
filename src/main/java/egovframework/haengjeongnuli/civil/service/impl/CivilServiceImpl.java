@@ -76,7 +76,18 @@ public class CivilServiceImpl implements CivilService {
         vo.setRegisterId(registerId);
 
         civilMapper.insertComplaint(vo);
+        if (consents != null) {
+            consents.record(id, form, now);
+        }
         return vo;
+    }
+
+    /** 개인정보 동의 기록 (없어도 동작) */
+    private egovframework.haengjeongnuli.civil.service.CivilConsentService consents;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConsents(egovframework.haengjeongnuli.civil.service.CivilConsentService consents) {
+        this.consents = consents;
     }
 
     /** 처리기한 시각. 법정민원은 사무별 기간, 나머지는 종류별 기간으로 계산 (민원처리법 제19조) */

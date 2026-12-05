@@ -110,6 +110,15 @@ public class HrLeaveService {
 
     @Transactional
     public Result addChild(String name, LocalDate birth, LoginUser me) {
+        return addChild(name, birth, true, me);
+    }
+
+    /** 자녀 등록: 자녀(제3자) 정보이므로 수집·이용 안내에 동의해야 한다 */
+    @Transactional
+    public Result addChild(String name, LocalDate birth, boolean consent, LoginUser me) {
+        if (!consent) {
+            return new Result(false, "자녀 이름·생년월일 수집·이용에 동의해야 등록할 수 있습니다 (육아시간·육아휴직 대상 확인에만 씁니다).");
+        }
         String n = name == null ? "" : name.strip();
         if (n.isEmpty() || n.length() > 50) {
             return new Result(false, "자녀 이름을 50자 이내로 적으세요.");
@@ -194,6 +203,15 @@ public class HrLeaveService {
 
     @Transactional
     public Result apply(String kind, Long childId, LocalDate start, LocalDate end, String reason, LoginUser me) {
+        return apply(kind, childId, start, end, reason, true, me);
+    }
+
+    /** 휴직 신청. 질병휴직은 건강 정보(민감정보)를 다루므로 별도 동의를 받는다 (개인정보 보호법 제23조) */
+    @Transactional
+    public Result apply(String kind, Long childId, LocalDate start, LocalDate end, String reason, boolean sensitiveConsent, LoginUser me) {
+        if ("SICK".equals(kind) && !sensitiveConsent) {
+            return new Result(false, "질병휴직은 건강 정보(민감정보) 처리에 따로 동의해야 신청할 수 있습니다. 진단서 등은 휴직 심사에만 씁니다.");
+        }
         if (kind == null || !KINDS.containsKey(kind)) {
             return new Result(false, "휴직 종류를 고르세요.");
         }

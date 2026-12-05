@@ -7,7 +7,7 @@ import java.util.List;
 /** 한글 서식함의 서식 한 개 */
 public class HwpFormVO {
 
-    public static final List<String> CATEGORIES = List.of("민원", "위생", "건축", "증명", "일반");
+    public static final List<String> CATEGORIES = List.of("민원", "동의서", "위생", "건축", "증명", "일반");
 
     private Long formId;
     private String name;

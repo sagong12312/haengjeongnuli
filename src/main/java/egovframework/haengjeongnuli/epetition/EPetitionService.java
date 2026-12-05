@@ -108,7 +108,11 @@ public class EPetitionService {
                                  /** 로그인한 회원이 신청하면 전자민원이 알려 준다 (없으면 비회원) */
                                  Long memberId,
                                  /** 민원 분야 (CivilCategory 이름, 비우면 기타) */
-                                 String category) {}
+                                 String category,
+                                 /** 선택 동의: 제3자 제공(이송·협조), 민감정보 */
+                                 Boolean thirdPartyConsent, Boolean sensitiveConsent, Boolean surveyConsent,
+                                 /** 만 14세 미만이면 법정대리인 이름·연락처·동의 */
+                                 Boolean minor, String guardianName, String guardianPhone, Boolean guardianConsent) {}
 
     /** 전자민원 첨부: 파일 이름과 내용(Base64) */
     public record Attachment(String name, String contentBase64) {}
@@ -213,6 +217,13 @@ public class EPetitionService {
         f.setTitle(r.title());
         f.setContent(r.content());
         f.setPrivacyConsent(Boolean.TRUE.equals(r.privacyConsent()));
+        f.setThirdPartyConsent(Boolean.TRUE.equals(r.thirdPartyConsent()));
+        f.setSensitiveConsent(Boolean.TRUE.equals(r.sensitiveConsent()));
+        f.setSurveyConsent(Boolean.TRUE.equals(r.surveyConsent()));
+        f.setMinor(Boolean.TRUE.equals(r.minor()));
+        f.setGuardianName(r.guardianName());
+        f.setGuardianPhone(r.guardianPhone());
+        f.setGuardianConsent(Boolean.TRUE.equals(r.guardianConsent()));
         Set<ConstraintViolation<CivilForm>> v = validator.validate(f);
         if (!v.isEmpty()) {
             throw new Problem(422, "invalid_input", v.iterator().next().getMessage());

@@ -108,7 +108,16 @@ class CivilSupplementTest {
         CivilComplaintVO after = process.get(id);
         assertThat(after.getDeadlineAt()).isAfter(before.getDeadlineAt());
         assertThat(after.getExtendCount()).isEqualTo(before.getExtendCount());
-        assertThat(process.history(id)).anyMatch(h -> "SUPPLEMENT_DONE".equals(h.getAction()) && h.getDetail().contains("3근무일"));
+        // 요구한 다음 날부터 오늘까지의 근무일 (주말·공휴일에 시험해도 맞도록 직접 센다)
+        var cal = new egovframework.haengjeongnuli.civil.service.DeadlineCalculator();
+        int expect = 0;
+        for (LocalDate x = workingDaysAgo(3).plusDays(1); !x.isAfter(LocalDate.now()); x = x.plusDays(1)) {
+            if (cal.isWorkingDay(x) && x.getDayOfWeek() != DayOfWeek.SUNDAY) {
+                expect++;
+            }
+        }
+        int e = expect;
+        assertThat(process.history(id)).anyMatch(h -> "SUPPLEMENT_DONE".equals(h.getAction()) && h.getDetail().contains(e + "근무일"));
 
         // 화면
         String page = TestUsers.mvcAs(ctx, worker).perform(get("/civil/" + id)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

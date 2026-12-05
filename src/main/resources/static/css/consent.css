@@ -1,0 +1,32 @@
+/* 개인정보 동의서 인쇄 (A4) */
+@page { size: A4; margin: 14mm 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #000; background: #fff; font-size: 10pt; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 16px; background: #f1f4f8; border-bottom: 1px solid #ccd; font-size: 15px; }
+.bar .btn { font: inherit; font-weight: 700; padding: 8px 18px; border: 1px solid #1c4ca0; background: #1c4ca0; color: #fff; border-radius: 6px; cursor: pointer; }
+.sheet { max-width: 180mm; margin: 0 auto; padding: 8mm 0; }
+h1 { text-align: center; font-size: 17pt; margin: 0 0 2mm; letter-spacing: 1px; }
+.org { text-align: center; margin: 0 0 4mm; color: #333; }
+.lead { margin: 3mm 0; line-height: 1.5; }
+table { width: 100%; border-collapse: collapse; }
+.info th, .info td, .notice th, .notice td { border: 1px solid #444; padding: 1.6mm 2mm; vertical-align: top; text-align: left; }
+.info th, .notice th { background: #eef1f5; width: 28mm; font-weight: 700; white-space: nowrap; }
+.item { margin: 3mm 0; break-inside: avoid; }
+.item h2 { font-size: 11pt; margin: 0 0 1.5mm; }
+.item p { margin: 1mm 0; }
+.choice { text-align: right; font-weight: 700; }
+.box { display: inline-block; width: 1.2em; text-align: center; }
+.box.on { position: relative; }
+.box.on::after { content: "✔"; position: absolute; left: 0.15em; top: -0.15em; font-size: 1.1em; }
+.date { text-align: center; margin: 6mm 0 3mm; font-size: 11pt; }
+.sign { text-align: right; font-size: 11pt; }
+.sign .line { display: inline-block; width: 45mm; border-bottom: 1px solid #000; }
+.to { font-size: 13pt; font-weight: 700; margin-top: 6mm; }
+.foot { color: #666; font-size: 8pt; margin-top: 4mm; }
+@media print {
+  .no-print { display: none !important; }
+  body { font-size: 8.6pt; } h1 { font-size: 15pt; } .sheet { padding: 0; }
+  .info th, .info td, .notice th, .notice td { padding: 0.9mm 1.6mm; }
+  .item { margin: 1.8mm 0; } .lead { margin: 2mm 0; line-height: 1.4; } .date { margin: 3mm 0 2mm; } .to { margin-top: 3mm; }
+}
+@media screen and (max-width: 720px) { .sheet { padding: 12px; } .info th, .notice th { width: auto; white-space: normal; } }

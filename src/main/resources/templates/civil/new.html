@@ -148,10 +148,32 @@
           </select>
         </div>
       </div>
-      <label class="check" style="align-items:flex-start; background:#F8FAFC; border:1px solid var(--line); border-radius:12px; padding:14px 16px;">
-        <input type="checkbox" th:field="*{privacyConsent}" required style="width:22px; height:22px; margin-top:2px;">
-        <span>민원인에게 개인정보 수집·이용 목적과 항목을 안내하고 동의를 받았습니다. <span class="req">*</span></span>
-      </label>
+      <fieldset class="consent-box" style="border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
+        <legend style="font-weight:800; padding:0 6px;">개인정보 동의 (각각 안내하고 따로 받습니다 — 개인정보 보호법 제22조)</legend>
+        <label class="check consent-all"><input type="checkbox" data-check-all="consent"> <b>아래 항목에 모두 동의 받음</b> (선택 항목 포함)</label>
+        <p style="margin:0; display:flex; flex-wrap:wrap; gap:6px;" th:with="cf=${@hwpFormService.list(true).?[category == '동의서']}">
+          <a class="btn btn-outline btn-sm" th:href="@{/civil/consent-form}" target="_blank">빈 동의서 인쇄 (서명 받기)</a>
+          <a th:each="f : ${cf}" class="btn btn-plain btn-sm" th:href="@{/forms/{id}/file(id=${f.formId})}" th:text="'기관 서식: ' + ${f.name}">기관 서식</a>
+        </p>
+        <details><summary>안내 문구 (민원인에게 읽어 주세요)</summary>
+          <ul style="margin:6px 0 0; padding-left:20px;">
+            <li><b>수집·이용(필수)</b> — 항목: 이름, 연락처, 주소, 민원 내용·첨부 / 목적: 민원 접수·처리(담당 부서 이관·협의 포함), 결과 통지 / 보유: 민원 기록 보존기간 / 거부할 수 있으나 그러면 접수할 수 없습니다.</li>
+            <li><b>제3자 제공(선택)</b> — 제공받는 자: 민원 소관 행정기관·공공기관(이송·협조 기관) / 목적: 민원 이송·처리 협조 / 항목: 이름, 연락처, 주소, 민원 내용·첨부 / 보유: 제공받는 기관의 민원 기록 보존기간 / 거부해도 접수됩니다.</li>
+            <li><b>민감정보(선택)</b> — 건강·장애 등 민원 내용에 든 민감정보를 민원 처리에만 씁니다. 거부하면 민감정보는 적지 않습니다.</li>
+            <li><b>만족도 조사·평가(선택)</b> — 처리 뒤 만족도 조사 연락, 민원서비스 평가 기관(국민권익위원회 등)에 이름·연락처·처리 결과 제공 / 평가가 끝나면 지움.</li>
+          </ul></details>
+        <label class="check"><input type="checkbox" th:field="*{privacyConsent}" required data-consent="consent"><span>[필수] 개인정보 수집·이용에 동의 받음 <span class="req">*</span></span></label>
+        <label class="check"><input type="checkbox" th:field="*{thirdPartyConsent}" data-consent="consent"><span>[선택] 다른 기관 이송·협조를 위한 제3자 제공에 동의 받음</span></label>
+        <label class="check"><input type="checkbox" th:field="*{sensitiveConsent}" data-consent="consent"><span>[선택] 민감정보(건강·장애 등) 처리에 동의 받음</span></label>
+        <label class="check"><input type="checkbox" th:field="*{surveyConsent}" data-consent="consent"><span>[선택] 만족도 조사·민원서비스 평가 기관 제공에 동의 받음</span></label>
+        <label class="check"><input type="checkbox" th:field="*{minor}"><span>신청인이 만 14세 미만입니다 (법정대리인 동의 필요)</span></label>
+        <div class="grid-fields">
+          <div class="field"><label for="gname">법정대리인 이름</label><input id="gname" th:field="*{guardianName}" class="input" maxlength="100"></div>
+          <div class="field"><label for="gphone">법정대리인 연락처</label><input id="gphone" th:field="*{guardianPhone}" class="input" type="tel" maxlength="20"></div>
+        </div>
+        <label class="check"><input type="checkbox" th:field="*{guardianConsent}"><span>법정대리인의 동의를 확인했습니다 (만 14세 미만일 때)</span></label>
+        <p th:if="${#fields.hasErrors('guardianOk')}" class="field-error" th:errors="*{guardianOk}">오류</p>
+      </fieldset>
       <div class="form-actions">
         <a class="btn btn-plain btn-lg" th:href="@{/civil}">취소</a>
         <button type="submit" class="btn btn-primary btn-lg">접수</button>
