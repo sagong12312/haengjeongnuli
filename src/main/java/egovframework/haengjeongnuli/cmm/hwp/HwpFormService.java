@@ -32,8 +32,8 @@ import egovframework.haengjeongnuli.hygiene.service.HygieneService;
 /**
  * 한글 서식함: 관리자가 HWP 서식을 올리면 누름틀 이름을 읽어 두고, 직원은 내려받거나
  * 민원·위생·건축 자료로 누름틀을 채운 HWP를 만든다.
- * 가족관계·기본증명서·주민등록 등·초본처럼 법정 증명서 서식은 이 시스템에서 채워 만들 수 없다(내려받기·보기만):
- * 그런 증명서는 해당 전산 시스템에서만 발급해야 위조 문서가 되지 않는다.
+ * 가족관계·기본증명서·등·초본 같은 '증명' 서식은 일반 채우기를 막고, 행정누리의 가상 행정등록부 값으로만
+ * 증명서 발급 화면(CertDocService)에서 채운다. 발급마다 발급대장에 남기고 문서확인번호로 진위를 확인한다.
  */
 @Service
 public class HwpFormService {
@@ -127,7 +127,7 @@ public class HwpFormService {
         mapper.insert(f);
         String msg = "서식을 올렸습니다: " + n + ". ";
         if (cert) {
-            msg += "법정 증명서 서식이라 내려받기·보기만 됩니다(채워 만들기 안 됨).";
+            msg += "증명 서식입니다. 일반 채우기는 안 되고, 민원 › 증명서 발급에서 행정등록부 값으로 채워 발급합니다 (발급대장 기록·문서확인번호).";
         } else if (fields.isEmpty()) {
             msg += lower.endsWith(".hwpx") ? "HWPX는 내려받기·보기만 됩니다. 채워 만들려면 HWP로 저장해 올리세요."
                     : "누름틀이 없어 내려받기만 됩니다. 한글에서 누름틀을 넣고 이름을 정하면 채워 만들 수 있습니다.";
@@ -365,6 +365,11 @@ public class HwpFormService {
     }
 
     /** 누름틀을 채운 HWP */
+    /** 서식 파일 열기 (증명서 발급용) */
+    public InputStream open(HwpFormVO f) throws IOException {
+        return Files.newInputStream(storage.path(f.getStoredName()));
+    }
+
     public byte[] fill(HwpFormVO f, Map<String, String> values) throws Exception {
         if (!f.isFillable() || !f.isInUse()) {
             throw new IllegalArgumentException("채워 만들 수 없는 서식입니다.");

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('행정등록부')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › 행정등록부</span><h1>행정등록부</h1></div>
+  <p class="hint">출생신고나 다른 기관에서 이관받아 사람을 등록하면 행정등록번호가 매겨집니다. 번호 규칙: 생년월일(YYYYMMDD)-성별 숫자-연×월×일(7자리)-등록 순번(5자리).
+    성별 숫자는 1900년대 1(남)·2(여), 2000년대 3·4, 1800년대 9·0입니다. 이 등록부는 행정누리 안에서만 쓰는 가상 등록부입니다.
+    <a th:href="@{/civil/certs/doc}">증명서 발급</a> · <a th:href="@{/civil/certs/verify}">진위확인</a></p>
+
+  <div class="tabs" style="display:flex; gap:8px; margin:8px 0;">
+    <a class="btn" th:classappend="${type == 'birth'} ? 'btn-primary' : 'btn-outline'" th:href="@{/civil/persons(type='birth')}">출생신고</a>
+    <a class="btn" th:classappend="${type == 'transfer'} ? 'btn-primary' : 'btn-outline'" th:href="@{/civil/persons(type='transfer')}">이관</a>
+  </div>
+
+  <form class="panel" th:action="@{/civil/persons}" method="post" style="gap:16px;">
+    <input type="hidden" name="type" th:value="${type}">
+    <h2 th:text="${type == 'birth'} ? '출생신고로 등록' : '다른 기관에서 이관받아 등록'">등록</h2>
+    <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));">
+      <div class="field"><label for="pn">이름 <span class="req">*</span></label><input id="pn" name="name" class="input" required maxlength="50"></div>
+      <div class="field"><label for="ph">한자 이름</label><input id="ph" name="nameHanja" class="input" maxlength="50" placeholder="예: 洪吉童"></div>
+      <div class="field"><label for="ps">성별 <span class="req">*</span></label><select id="ps" name="sex" class="select" required><option value="">고르세요</option><option value="M">남</option><option value="F">여</option></select></div>
+      <div class="field"><label for="pb">생년월일 <span class="req">*</span></label><input id="pb" name="birthDate" type="date" class="input" required></div>
+      <div class="field"><label for="pbo">본</label><input id="pbo" name="bon" class="input" maxlength="20" placeholder="예: 金海"></div>
+      <div class="field"><label for="pbp">출생장소</label><input id="pbp" name="birthPlace" class="input" maxlength="200"></div>
+      <div class="field" style="grid-column:1/-1"><label for="pba">등록기준지 <span class="req">*</span></label><input id="pba" name="basePlace" class="input" required maxlength="200"></div>
+      <div class="field" style="grid-column:1/-1"><label for="pad">주소 <span th:if="${type == 'transfer'}" class="req">*</span></label>
+        <input id="pad" name="address" class="input" maxlength="300" th:placeholder="${type == 'birth'} ? '비우면 모(없으면 부)의 세대에 자녀로 들어갑니다' : '세대주 번호를 적으면 그 세대 주소를 씁니다'"></div>
+      <div class="field"><label for="pf">부의 행정등록번호</label><input id="pf" name="fatherRegNo" class="input" maxlength="30"></div>
+      <div class="field"><label for="pm">모의 행정등록번호</label><input id="pm" name="motherRegNo" class="input" maxlength="30"></div>
+      <div class="field"><label for="prd">신고일</label><input id="prd" name="reportDate" type="date" class="input"></div>
+      <th:block th:if="${type == 'birth'}">
+        <div class="field"><label for="prp">신고인</label><input id="prp" name="reporter" class="input" maxlength="50" placeholder="예: 부 홍길동"></div>
+      </th:block>
+      <th:block th:if="${type == 'transfer'}">
+        <div class="field"><label for="pfo">이관 전 기관 <span class="req">*</span></label><input id="pfo" name="fromOrg" class="input" maxlength="100"></div>
+        <div class="field"><label for="prn">기존 행정등록번호</label><input id="prn" name="regNo" class="input" maxlength="30" placeholder="비우면 새로 매깁니다"></div>
+        <div class="field"><label for="phd">들어갈 세대의 세대주 번호</label><input id="phd" name="headRegNo" class="input" maxlength="30" placeholder="비우면 새 세대주"></div>
+        <div class="field"><label for="prl">세대주와의 관계</label><select id="prl" name="relation" class="select"><option value="">-</option>
+          <option th:each="r : ${relations}" th:value="${r}" th:text="${r}">관계</option></select></div>
+      </th:block>
+    </div>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-lg" th:text="${type == 'birth'} ? '출생신고 등록' : '이관 등록'">등록</button></div>
+  </form>
+
+  <form th:action="@{/civil/persons}" method="get" class="search-bar">
+    <label for="pq" class="sr-only">이름 또는 행정등록번호</label><input id="pq" name="q" class="input" th:value="${q}" placeholder="이름 또는 행정등록번호 앞부분">
+    <button type="submit" class="btn btn-outline">찾기</button>
+  </form>
+  <section class="panel flush">
+    <div class="panel-head"><h2>등록된 사람</h2><span class="muted" th:text="'전체 ' + ${total} + '명'">합계</span></div>
+    <p th:if="${#lists.isEmpty(rows)}" class="hint" style="padding:18px 22px;">등록된 사람이 없습니다.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="list" style="min-width:820px">
+      <thead><tr><th scope="col">행정등록번호</th><th scope="col">이름</th><th scope="col">성별</th><th scope="col">생년월일</th><th scope="col">주소</th><th scope="col">등록</th><th scope="col">상태</th></tr></thead>
+      <tbody><tr th:each="r : ${rows}">
+        <td><a th:href="@{/civil/persons/{id}(id=${r.personId})}" th:text="${r.regNo}">번호</a></td>
+        <td th:text="${r.fullName}">이름</td><td th:text="${r.sexLabel}">남</td><td th:text="${r.birthDate}">생일</td>
+        <td th:text="${r.address}">주소</td><td th:text="${r.regReason}">출생신고</td><td th:text="${r.statusLabel}">거주자</td>
+      </tr></tbody>
+    </table></div>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

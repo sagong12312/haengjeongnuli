@@ -58,9 +58,9 @@ class HwpFormTest {
         admin.perform(multipart("/admin/forms").file(new MockMultipartFile("files", name + "_템플릿.hwp", "application/octet-stream", tpl))
                         .param("category", "위생"))
                 .andExpect(flash().attribute("message", containsString("누름틀 2개: 업소명, 대표자")));
-        // 법정 증명서 서식은 채워 만들 수 없다
+        // 증명 서식은 일반 채우기가 안 되고 증명서 발급 화면에서만 채운다
         admin.perform(multipart("/admin/forms").file(new MockMultipartFile("files", "기본증명서_일반_템플릿.hwp", "application/octet-stream", tpl)))
-                .andExpect(flash().attribute("message", containsString("법정 증명서 서식")));
+                .andExpect(flash().attribute("message", containsString("증명서 발급에서 행정등록부 값으로")));
         HwpFormVO f = forms.list(true).stream().filter(x -> x.getName().equals(name + " 템플릿")).findFirst().orElseThrow();
         HwpFormVO cert = forms.list(true).stream().filter(x -> x.getName().startsWith("기본증명서")).reduce((a, b) -> b).orElseThrow();
         assertThat(f.isFillable()).isTrue();

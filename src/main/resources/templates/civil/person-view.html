@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('행정등록부')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › <a th:href="@{/civil/persons}">행정등록부</a> › 상세</span>
+    <h1 th:text="${p.fullName}">이름</h1></div>
+
+  <section class="panel">
+    <h2>기본 사항</h2>
+    <table class="list"><tbody>
+      <tr><th scope="row">행정등록번호</th><td style="font-weight:700" th:text="${p.regNo}">번호</td><th scope="row">상태</th><td th:text="${p.statusLabel} + (${p.deathDate} != null ? ' (' + ${p.deathDate} + ')' : '')">거주자</td></tr>
+      <tr><th scope="row">성별</th><td th:text="${p.sexLabel}">남</td><th scope="row">생년월일</th><td th:text="${p.birthDate}">생일</td></tr>
+      <tr><th scope="row">본</th><td th:text="${p.bon}">본</td><th scope="row">출생장소</th><td th:text="${p.birthPlace}">장소</td></tr>
+      <tr><th scope="row">등록기준지</th><td colspan="3" th:text="${p.basePlace}">기준지</td></tr>
+      <tr><th scope="row">주소</th><td colspan="3" th:text="${p.address}">주소</td></tr>
+      <tr><th scope="row">세대</th><td colspan="3" th:text="${head} != null ? ${head.name} + ' 세대의 ' + (${p.head} ? '세대주' : ${p.relation}) : ''">세대</td></tr>
+      <tr><th scope="row">등록</th><td colspan="3" th:text="${p.regReason} + ' · 신고일 ' + ${p.reportDate} + (${p.fromOrg} != null ? ' · ' + ${p.fromOrg} + '에서 이관' : '') + (${p.reporter} != null ? ' · 신고인 ' + ${p.reporter} : '')">등록</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="panel" th:unless="${#lists.isEmpty(forms)}">
+    <h2>증명서 발급</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a th:each="f : ${forms}" class="btn btn-outline" th:href="@{/civil/certs/doc(formId=${f.formId}, personId=${p.personId})}" th:text="${f.name}">서식</a>
+    </div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>가족</h2></div>
+    <div class="table-wrap"><table class="list">
+      <thead><tr><th scope="col">구분</th><th scope="col">이름</th><th scope="col">생년월일</th><th scope="col">행정등록번호</th></tr></thead>
+      <tbody>
+        <tr th:each="label, st : ${ {'부','모','배우자'} }" th:with="x=${family.get(st.index)[0]}">
+          <td th:text="${label}">부</td>
+          <td><a th:if="${x != null}" th:href="@{/civil/persons/{id}(id=${x.personId})}" th:text="${x.fullName}">이름</a></td>
+          <td th:text="${x != null} ? ${x.birthDate} : ''"></td><td th:text="${x != null} ? ${x.regNo} : ''"></td>
+        </tr>
+        <tr th:each="c : ${family.get(3)}"><td>자녀</td><td><a th:href="@{/civil/persons/{id}(id=${c.personId})}" th:text="${c.fullName}">이름</a></td>
+          <td th:text="${c.birthDate}"></td><td th:text="${c.regNo}"></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>세대원</h2></div>
+    <div class="table-wrap"><table class="list">
+      <thead><tr><th scope="col">관계</th><th scope="col">이름</th><th scope="col">행정등록번호</th></tr></thead>
+      <tbody><tr th:each="m : ${household}"><td th:text="${m.head} ? '세대주' : ${m.relation}">관계</td>
+        <td><a th:href="@{/civil/persons/{id}(id=${m.personId})}" th:text="${m.fullName}">이름</a></td><td th:text="${m.regNo}"></td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel flush">
+    <div class="panel-head"><h2>변동 이력</h2></div>
+    <div class="table-wrap"><table class="list" style="min-width:760px">
+      <thead><tr><th scope="col">발생일</th><th scope="col">신고일</th><th scope="col">사유</th><th scope="col">주소</th><th scope="col">세대주·관계</th><th scope="col">내용</th></tr></thead>
+      <tbody><tr th:each="h : ${history}"><td th:text="${h.eventDate}"></td><td th:text="${h.reportDate}"></td><td th:text="${h.event}"></td>
+        <td th:text="${h.address}"></td><td th:text="${h.headName} + ' · ' + ${h.relation}"></td><td th:text="${h.detail}"></td></tr></tbody>
+    </table></div>
+  </section>
+
+  <div th:unless="${p.dead}" class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+    <form class="panel" th:action="@{/civil/persons/{id}/move(id=${p.personId})}" method="post" style="gap:10px;">
+      <h2>전입 (주소 이전)</h2>
+      <label for="ma" class="sr-only">새 주소</label><input id="ma" name="address" class="input" maxlength="300" placeholder="새 주소">
+      <label for="md">전입일</label><input id="md" name="date" type="date" class="input">
+      <label th:if="${p.head}" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" name="whole" value="true"> 세대 전체가 옮김</label>
+      <p class="hint">다른 세대에 들어가려면 주소 대신 세대주 번호와 관계를 적으세요.</p>
+      <label for="mh" class="sr-only">세대주 번호</label><input id="mh" name="headRegNo" class="input" maxlength="30" placeholder="세대주 행정등록번호">
+      <label for="mr" class="sr-only">관계</label><select id="mr" name="relation" class="select"><option value="">관계</option><option th:each="r : ${relations}" th:value="${r}" th:text="${r}"></option></select>
+      <button type="submit" class="btn btn-primary">전입 기록</button>
+    </form>
+    <form class="panel" th:if="${p.spouseId == null}" th:action="@{/civil/persons/{id}/marry(id=${p.personId})}" method="post" style="gap:10px;">
+      <h2>혼인</h2>
+      <label for="sp">배우자 행정등록번호</label><input id="sp" name="spouseRegNo" class="input" required maxlength="30">
+      <label for="sd">혼인일</label><input id="sd" name="date" type="date" class="input">
+      <button type="submit" class="btn btn-primary">혼인 기록</button>
+    </form>
+    <form class="panel" th:action="@{/civil/persons/{id}/death(id=${p.personId})}" method="post" style="gap:10px;">
+      <h2>사망</h2>
+      <label for="dd">사망일</label><input id="dd" name="date" type="date" class="input" required>
+      <button type="submit" class="btn btn-outline" data-confirm="사망으로 정리합니다. 되돌릴 수 없습니다.">사망 기록</button>
+    </form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

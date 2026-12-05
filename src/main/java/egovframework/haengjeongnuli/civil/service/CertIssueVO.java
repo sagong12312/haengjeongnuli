@@ -40,6 +40,11 @@ public class CertIssueVO {
     private String issuedBy;
     private String issuedName;
     private LocalDateTime issuedAt;
+    /** 한글 증명서로 발급했으면 대상자의 행정등록번호 */
+    private String regNo;
+
+    public String getRegNo() { return regNo; }
+    public void setRegNo(String v) { regNo = v; }
 
     /** 기본 수수료 (면제 전) */
     public static long standardFee(String type, String applicantType, int copies) {

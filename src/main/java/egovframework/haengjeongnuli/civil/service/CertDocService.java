@@ -1,0 +1,191 @@
+package egovframework.haengjeongnuli.civil.service;
+
+import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
+
+import egovframework.haengjeongnuli.cmm.LoginUser;
+import egovframework.haengjeongnuli.cmm.hwp.CertDocWriter;
+import egovframework.haengjeongnuli.cmm.hwp.HwpFormService;
+import egovframework.haengjeongnuli.cmm.hwp.HwpFormVO;
+import egovframework.haengjeongnuli.cmm.org.OrgService;
+
+/**
+ * 증명 분류의 한글 서식을 행정등록부 값으로 채워 발급한다. 발급할 때마다 증명 발급대장에 기록하고
+ * 발급번호를 문서확인번호로 서식에 적는다. 서식 종류는 이름으로 가린다 (가족관계·기본증명·등본·초본, 그 밖은 누름틀만).
+ */
+@Service
+public class CertDocService {
+
+    public enum Kind { FAMILY, BASIC, FULL, ABSTRACT, OTHER }
+
+    public record Issued(boolean ok, String message, String issueNo, String fileName, byte[] bytes) {
+        static Issued fail(String m) { return new Issued(false, m, null, null, null); }
+    }
+
+    private static final DateTimeFormatter KO = DateTimeFormatter.ofPattern("yyyy년 MM월 dd일");
+    private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_LOCAL_DATE;
+
+    private final PersonRegService persons;
+    private final CertService certs;
+    private final HwpFormService forms;
+    private final OrgService org;
+
+    public CertDocService(PersonRegService persons, CertService certs, HwpFormService forms, OrgService org) {
+        this.persons = persons;
+        this.certs = certs;
+        this.forms = forms;
+        this.org = org;
+    }
+
+    public static Kind kind(String formName) {
+        String n = formName == null ? "" : formName.replace(" ", "");
+        if (n.contains("가족관계")) return Kind.FAMILY;
+        if (n.contains("기본증명")) return Kind.BASIC;
+        if (n.contains("등본")) return Kind.FULL;
+        if (n.contains("초본")) return Kind.ABSTRACT;
+        return Kind.OTHER;
+    }
+
+    /** 발급할 수 있는 증명 서식 (사용 중, HWP) */
+    public List<HwpFormVO> certForms() {
+        return forms.list(true).stream().filter(f -> "증명".equals(f.getCategory()))
+                .filter(f -> f.getOriginalName() != null && f.getOriginalName().toLowerCase(java.util.Locale.ROOT).endsWith(".hwp")).toList();
+    }
+
+    @Transactional
+    public Issued issue(long formId, long personId, String applicantName, String applicantType, String purpose, boolean idChecked, LoginUser me) {
+        HwpFormVO f = forms.get(formId);
+        if (f == null || !f.isInUse() || !"증명".equals(f.getCategory())) return Issued.fail("증명 서식을 고르세요.");
+        PersonVO p = persons.get(personId);
+        if (p == null) return Issued.fail("행정등록부에서 대상자를 고르세요.");
+        Kind kind = kind(f.getName());
+        if (p.isDead() && (kind == Kind.FULL)) return Issued.fail("사망으로 정리된 사람은 등본을 발급할 수 없습니다. 초본·기본증명서를 쓰세요.");
+        CertService.Result r = certs.issueDoc(f.getName(), applicantName, applicantType, purpose, idChecked, p.getRegNo(), me);
+        if (!r.ok()) return Issued.fail(r.message());
+        CertDocWriter.Sheet s = sheet(kind, p, r.issueNo(), applicantName.trim(), purpose.trim(), me);
+        byte[] bytes;
+        try (InputStream in = forms.open(f)) {
+            bytes = CertDocWriter.write(in, s);
+        } catch (Exception e) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return Issued.fail("서식을 채우지 못했습니다. 서식 파일을 확인하세요 (" + e.getClass().getSimpleName() + ").");
+        }
+        String file = (f.getName() + "_" + p.getName() + "_" + r.issueNo() + ".hwp").replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+        return new Issued(true, r.message(), r.issueNo(), file, bytes);
+    }
+
+    private static String d(LocalDate x) { return x == null ? "" : x.format(ISO); }
+    private static String ko(LocalDate x) { return x == null ? "" : x.format(KO); }
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    private List<String> personRow(String label, PersonVO x) {
+        if (x == null) return new ArrayList<>(List.of(label, "", "", "", "", ""));
+        return new ArrayList<>(List.of(label, x.getFullName() + (x.isDead() ? " (사망)" : ""), ko(x.getBirthDate()), x.getRegNo(), x.getSexLabel(), nz(x.getBon())));
+    }
+
+    /** 이 사람이 지금 주소로 들어온 기록 */
+    private PersonHistVO lastMove(PersonVO p) {
+        PersonHistVO last = null;
+        for (PersonHistVO h : persons.history(p.getPersonId())) {
+            if (h.getAddress() != null) last = h;
+        }
+        return last;
+    }
+
+    CertDocWriter.Sheet sheet(Kind kind, PersonVO p, String issueNo, String applicant, String purpose, LoginUser me) {
+        CertDocWriter.Sheet s = new CertDocWriter.Sheet();
+        LocalDateTime now = LocalDateTime.now();
+        String orgName = org.get("orgName", "");
+        s.issueDate = now.toLocalDate();
+        s.note = "문서확인번호 " + issueNo + " · 발급 " + now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                + (orgName.isBlank() ? "" : " · " + orgName) + " (행정누리 증명 진위확인에서 확인)";
+        PersonVO subject = p;
+        if (kind == Kind.FULL && p.getHouseholdId() != null && !p.isHead()) {
+            PersonVO head = persons.get(p.getHouseholdId());
+            if (head != null) subject = head;
+        }
+        // 누름틀 값 (서식에 누름틀을 넣었을 때)
+        s.values.put("성명", p.getName());
+        s.values.put("한자성명", nz(p.getNameHanja()));
+        s.values.put("성명한자", p.getFullName());
+        s.values.put("행정등록번호", p.getRegNo());
+        s.values.put("생년월일", ko(p.getBirthDate()));
+        s.values.put("성별", p.getSexLabel());
+        s.values.put("본", nz(p.getBon()));
+        s.values.put("등록기준지", p.getBasePlace());
+        s.values.put("주소", p.getAddress());
+        s.values.put("출생장소", nz(p.getBirthPlace()));
+        s.values.put("신고일", ko(p.getReportDate()));
+        s.values.put("문서확인번호", issueNo);
+        s.values.put("발급일", ko(s.issueDate));
+        s.values.put("발급시각", now.format(DateTimeFormatter.ofPattern("HH:mm")));
+        s.values.put("발급기관", orgName);
+        s.values.put("신청인", applicant);
+        s.values.put("용도", purpose);
+        s.values.put("담당자", me.getUserName());
+        s.values.put("담당자전화", nz(me.getExtension()));
+
+        s.label("등록기준지", List.of(List.of(p.getBasePlace())));
+        s.label("성명(한자)", List.of(List.of(subject.getFullName())));
+        s.label("행정등록번호", List.of(List.of(subject.getRegNo())));
+        s.prefixes.put("담당자:", "담당자: " + me.getUserName() + "     전화: " + nz(me.getExtension()));
+        s.prefixes.put("신청인:", "신청인: " + applicant + "(" + d(s.issueDate) + ")");
+        s.prefixes.put("용도 및 목적:", "용도 및 목적: " + purpose);
+        s.prefixes.put("발급시각", "발급시각 : " + now.format(DateTimeFormatter.ofPattern("HH시 mm분")));
+
+        s.self = personRow("본인", p);
+        switch (kind) {
+            case FAMILY -> {
+                List<PersonVO[]> fam = persons.family(p);
+                s.family.add(personRow("부", fam.get(0)[0]));
+                s.family.add(personRow("모", fam.get(1)[0]));
+                if (fam.get(2)[0] != null) s.family.add(personRow("배우자", fam.get(2)[0]));
+                for (PersonVO c : fam.get(3)) s.family.add(personRow("자녀", c));
+            }
+            case BASIC -> {
+                s.prefixes.put("[가족관계등록부작성일]", "[가족관계등록부작성일] " + ko(p.getRegisteredAt().toLocalDate()));
+                s.prefixes.put("[출생장소]", "[출생장소]  " + nz(p.getBirthPlace()));
+                s.prefixes.put("[신고일]", "[신고일]  " + ko(p.getReportDate()));
+                s.prefixes.put("[신고인]", "[신고인]  " + ("이관".equals(p.getRegReason()) ? "이관 (" + nz(p.getFromOrg()) + ")" : nz(p.getReporter())));
+            }
+            case FULL -> {
+                PersonHistVO hm = lastMove(subject);
+                s.label("현주소:", List.of(List.of(subject.getAddress()),
+                        List.of(hm == null ? "" : d(hm.getEventDate()), ""),
+                        List.of(hm == null ? "" : d(hm.getReportDate()), hm == null ? "" : hm.getEvent())));
+                int no = 1;
+                List<PersonVO> members = subject.getHouseholdId() == null ? List.of(subject) : persons.household(subject.getHouseholdId());
+                for (PersonVO m : members) {
+                    PersonHistVO h = lastMove(m);
+                    s.slots.add(List.of(List.of(String.valueOf(no++)),
+                            List.of(m.isHead() ? "세대주" : "세대원", m.isHead() ? "본인" : nz(m.getRelation())),
+                            List.of(m.getFullName(), m.getRegNo()),
+                            List.of(h == null ? "" : d(h.getEventDate()) + "      " + d(h.getReportDate()), m.getStatusLabel()),
+                            List.of(h == null ? "" : h.getEvent())));
+                }
+            }
+            case ABSTRACT -> {
+                int no = 1;
+                for (PersonHistVO h : persons.history(p.getPersonId())) {
+                    if (h.getAddress() == null) continue;
+                    String rel = "본인".equals(h.getRelation()) ? "세대주" : nz(h.getRelation());
+                    s.slots.add(List.of(List.of(String.valueOf(no++)),
+                            List.of(h.getAddress()),
+                            List.of(d(h.getEventDate()), ""),
+                            List.of(d(h.getReportDate()), h.getEvent()),
+                            List.of(nz(h.getHeadName()) + "의 " + rel, p.getStatusLabel())));
+                }
+            }
+            default -> { }
+        }
+        return s;
+    }
+}

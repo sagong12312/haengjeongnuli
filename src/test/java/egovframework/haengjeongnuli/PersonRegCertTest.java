@@ -1,0 +1,157 @@
+package egovframework.haengjeongnuli;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
+
+import egovframework.haengjeongnuli.civil.service.CertService;
+import egovframework.haengjeongnuli.civil.service.PersonRegService;
+import egovframework.haengjeongnuli.civil.service.PersonVO;
+import egovframework.haengjeongnuli.cmm.LoginUser;
+import egovframework.haengjeongnuli.cmm.hwp.HwpFormService;
+import egovframework.haengjeongnuli.cmm.hwp.HwpFormVO;
+import egovframework.haengjeongnuli.user.service.UserForm;
+import egovframework.haengjeongnuli.user.service.UserService;
+import kr.dogfoot.hwplib.reader.HWPReader;
+import kr.dogfoot.hwplib.tool.textextractor.TextExtractMethod;
+import kr.dogfoot.hwplib.tool.textextractor.TextExtractor;
+
+/** 가상 행정등록부(출생신고·이관)와 증명서 채워 발급·진위확인 */
+@SpringBootTest
+class PersonRegCertTest {
+
+    @Autowired WebApplicationContext ctx;
+    @Autowired UserService users;
+    @Autowired PersonRegService persons;
+    @Autowired CertService certs;
+    @Autowired HwpFormService forms;
+
+    LoginUser counter() {
+        String id = "p" + UUID.randomUUID().toString().substring(0, 8);
+        UserForm f = new UserForm();
+        f.setLoginId(id);
+        f.setUserName("창구주무관");
+        f.setDeptName("민원봉사과");
+        f.setRole(LoginUser.Role.COUNTER);
+        f.setPassword("Staff-pass-77!");
+        users.create(f);
+        LoginUser u = users.findByLoginId(id);
+        u.setPasswordChangedAt(LocalDateTime.now());
+        return u;
+    }
+
+    PersonRegService.Form form(String name, String sex, LocalDate birth) {
+        PersonRegService.Form f = new PersonRegService.Form();
+        f.name = name;
+        f.sex = sex;
+        f.birthDate = birth;
+        f.basePlace = "가상특별시 누리구 행정로 1";
+        f.address = "가상특별시 누리구 행정로 1, 101동 1111호";
+        f.fromOrg = "가상도 이전군";
+        f.bon = "金海";
+        return f;
+    }
+
+    @Test
+    void 행정등록번호_규칙() {
+        assertThat(PersonRegService.regNo(LocalDate.of(2000, 1, 1), "M", 1)).isEqualTo("20000101-3-0002000-00001");
+        assertThat(PersonRegService.regNo(LocalDate.of(1985, 12, 31), "F", 42)).isEqualTo("19851231-2-0738420-00042");
+        assertThat(PersonRegService.regNo(LocalDate.of(1899, 3, 2), "F", 7)).startsWith("18990302-0-");
+        assertThat(PersonRegService.validRegNo("20000101-3-0002000-00009", LocalDate.of(2000, 1, 1), "M")).isTrue();
+        assertThat(PersonRegService.validRegNo("20000101-4-0002000-00009", LocalDate.of(2000, 1, 1), "M")).isFalse();
+    }
+
+    @Test
+    void 이관_출생신고_혼인_전입과_증명서_발급() throws Exception {
+        LoginUser me = counter();
+        assertThat(persons.transfer(form("아빠", "M", LocalDate.of(1990, 5, 5)), TestUsers.general()).ok()).isFalse();
+        PersonRegService.Form ff = form("누리아빠", "M", LocalDate.of(1990, 5, 5));
+        ff.nameHanja = "累理";
+        ff.regNo = "19900505-1-0049750-77777";
+        var rf = persons.transfer(ff, me);
+        assertThat(rf.ok()).as(rf.message()).isTrue();
+        PersonVO father = persons.get(rf.id());
+        assertThat(father.getRegNo()).isEqualTo("19900505-1-0049750-77777");
+        assertThat(persons.transfer(ff, me).message()).contains("이미 등록된");
+        PersonRegService.Form mf = form("누리엄마", "F", LocalDate.of(1992, 7, 8));
+        mf.headRegNo = father.getRegNo();
+        mf.relation = "배우자";
+        var rm = persons.transfer(mf, me);
+        assertThat(rm.ok()).as(rm.message()).isTrue();
+        PersonVO mother = persons.get(rm.id());
+        assertThat(mother.getHouseholdId()).isEqualTo(father.getPersonId());
+        assertThat(persons.marry(father.getPersonId(), mother.getRegNo(), LocalDate.of(2018, 4, 1), me).ok()).isTrue();
+
+        PersonRegService.Form bf = form("누리아기", "F", LocalDate.now().minusDays(10));
+        bf.address = null;
+        bf.reporter = "부 누리아빠";
+        bf.fatherRegNo = father.getRegNo();
+        bf.motherRegNo = mother.getRegNo();
+        var rb = persons.birth(bf, me);
+        assertThat(rb.ok()).as(rb.message()).isTrue();
+        PersonVO baby = persons.get(rb.id());
+        assertThat(baby.getRegNo()).startsWith(baby.getBirthDate().toString().replace("-", "") + "-4-");
+        assertThat(baby.getHouseholdId()).isEqualTo(father.getPersonId());
+        assertThat(baby.getRelation()).isEqualTo("자녀");
+        PersonRegService.Form bad = form("이상", "M", LocalDate.now().minusDays(3));
+        bad.motherRegNo = father.getRegNo();
+        assertThat(persons.birth(bad, me).message()).contains("성별");
+
+        // 세대 전체 전입 → 초본에 주소 두 줄
+        assertThat(persons.move(father.getPersonId(), "가상광역시 새주소로 77", LocalDate.now(), true, null, null, me).ok()).isTrue();
+        assertThat(persons.get(baby.getPersonId()).getAddress()).isEqualTo("가상광역시 새주소로 77");
+
+        MockMvc mvc = TestUsers.mvcAs(ctx, me);
+        assertThat(mvc.perform(get("/civil/persons")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("누리아기");
+        assertThat(mvc.perform(get("/civil/persons/" + baby.getPersonId())).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(baby.getRegNo()).contains("누리아빠").contains("증명서 발급");
+        assertThat(TestUsers.mvcAs(ctx, TestUsers.general()).perform(get("/civil/persons")).andReturn().getResponse().getStatus()).isEqualTo(403);
+
+        String[][] cases = {
+            {"가족관계기록부(일반)", "누리아빠(累理)", "누리엄마", "누리아기", "배우자", "자녀"},
+            {"기본증명서(일반)", "누리아기", "부 누리아빠", "[출생장소]", baby.getRegNo()},
+            {"기본등록표(등본)", "누리아빠(累理)", "가상광역시 새주소로 77", "누리아기", "세대원"},
+            {"기본등록표(초본)", "가상특별시 누리구 행정로 1", "가상광역시 새주소로 77", "전입", "용도 및 목적: 금융기관 제출"},
+        };
+        for (String[] c : cases) {
+            HwpFormVO f = forms.list(true).stream().filter(x -> c[0].equals(x.getName())).findFirst().orElseThrow();
+            // 가족관계기록부는 아빠 기준 (배우자·자녀 줄이 늘어난다), 나머지는 아기 기준
+            long subject = c[0].startsWith("가족") ? father.getPersonId() : baby.getPersonId();
+            // 신분증 확인 안 하면 발급 안 됨
+            var no = mvc.perform(post("/civil/certs/doc").param("formId", "" + f.getFormId()).param("personId", "" + baby.getPersonId())
+                    .param("applicantName", "누리엄마").param("applicantType", "세대원").param("purpose", "금융기관 제출")).andReturn().getResponse();
+            assertThat(no.getStatus()).isEqualTo(302);
+            var res = mvc.perform(post("/civil/certs/doc").param("formId", "" + f.getFormId()).param("personId", "" + subject)
+                    .param("applicantName", "누리엄마").param("applicantType", "세대원").param("purpose", "금융기관 제출").param("idChecked", "true"))
+                    .andReturn().getResponse();
+            assertThat(res.getStatus()).as(c[0] + " " + res.getRedirectedUrl()).isEqualTo(200);
+            String issueNo = res.getHeader("X-Issue-No");
+            String text = TextExtractor.extract(HWPReader.fromInputStream(new ByteArrayInputStream(res.getContentAsByteArray())),
+                    TextExtractMethod.InsertControlTextBetweenParagraphText);
+            for (int i = 1; i < c.length; i++) {
+                assertThat(text).as(c[0] + " → " + c[i]).contains(c[i]);
+            }
+            assertThat(text).as(c[0]).contains(issueNo).doesNotContain("홍길동").doesNotContain("????");
+            assertThat(certs.find(issueNo).getRegNo()).isEqualTo(persons.get(subject).getRegNo());
+            String v = TestUsers.mvcAs(ctx, TestUsers.general()).perform(get("/civil/certs/verify").param("no", issueNo)).andReturn().getResponse()
+                    .getContentAsString(StandardCharsets.UTF_8);
+            assertThat(v).contains("행정누리에서 발급한 증명서입니다").contains(c[0]).contains("누**마").doesNotContain("누리엄마");
+        }
+        assertThat(mvc.perform(get("/civil/certs/verify").param("no", "2026-999999")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("발급 기록이 없습니다");
+        assertThat(mvc.perform(get("/civil/certs/doc").param("personId", "" + baby.getPersonId())).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).contains("누리아기").contains("기본등록표(초본)");
+    }
+}

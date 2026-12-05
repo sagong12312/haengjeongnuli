@@ -26,10 +26,80 @@ public class CertController {
 
     private final CertService certs;
     private final AuditService audit;
+    private final egovframework.haengjeongnuli.civil.service.CertDocService docs;
+    private final egovframework.haengjeongnuli.civil.service.PersonRegService persons;
 
-    public CertController(CertService certs, AuditService audit) {
+    public CertController(CertService certs, AuditService audit, egovframework.haengjeongnuli.civil.service.CertDocService docs,
+                          egovframework.haengjeongnuli.civil.service.PersonRegService persons) {
         this.certs = certs;
         this.audit = audit;
+        this.docs = docs;
+        this.persons = persons;
+    }
+
+    /** 한글 증명서 발급: 서식과 행정등록부의 대상자를 고르고, 신청인·용도·신분증 확인 */
+    @GetMapping("/civil/certs/doc")
+    public String docForm(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) Long formId,
+                          @RequestParam(required = false) Long personId, @RequestParam(required = false) String q, Model model) {
+        if (!certs.canUse(me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        model.addAttribute("forms", docs.certForms());
+        model.addAttribute("formId", formId);
+        model.addAttribute("q", q);
+        model.addAttribute("found", q == null || q.isBlank() ? List.of() : persons.search(q));
+        model.addAttribute("person", personId == null ? null : persons.get(personId));
+        model.addAttribute("applicantTypes", CertIssueVO.APPLICANT_TYPES);
+        return "civil/cert-doc";
+    }
+
+    @PostMapping("/civil/certs/doc")
+    public Object docIssue(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) Long formId,
+                           @RequestParam(required = false) Long personId, @RequestParam(required = false) String applicantName,
+                           @RequestParam(required = false) String applicantType, @RequestParam(required = false) String purpose,
+                           @RequestParam(defaultValue = "false") boolean idChecked, RedirectAttributes ra) {
+        if (!certs.canUse(me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        egovframework.haengjeongnuli.civil.service.CertDocService.Issued r = formId == null || personId == null
+                ? new egovframework.haengjeongnuli.civil.service.CertDocService.Issued(false, "서식과 대상자를 고르세요.", null, null, null)
+                : docs.issue(formId, personId, applicantName, applicantType, purpose, idChecked, me);
+        if (!r.ok()) {
+            ra.addFlashAttribute("message", r.message());
+            return "redirect:/civil/certs/doc?" + (formId == null ? "" : "formId=" + formId + "&") + (personId == null ? "" : "personId=" + personId);
+        }
+        audit.record(AuditAction.CERT_DOC, "증명 " + r.issueNo(), r.fileName());
+        String encoded = java.net.URLEncoder.encode(r.fileName(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"certificate.hwp\"; filename*=UTF-8''" + encoded)
+                .header("X-Issue-No", r.issueNo())
+                .contentType(org.springframework.http.MediaType.parseMediaType("application/x-hwp"))
+                .body(r.bytes());
+    }
+
+    /** 문서확인번호로 진위확인: 발급 사실·종류·발급일과 가린 이름만 보여 준다 */
+    @GetMapping("/civil/certs/verify")
+    public String verify(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String no, Model model) {
+        model.addAttribute("no", no);
+        if (no != null && !no.isBlank()) {
+            CertIssueVO v = certs.find(no);
+            model.addAttribute("checked", true);
+            model.addAttribute("hit", v);
+            if (v != null) {
+                model.addAttribute("maskedName", mask(v.getApplicantName()));
+                egovframework.haengjeongnuli.civil.service.PersonVO p = v.getRegNo() == null ? null : persons.byRegNo(v.getRegNo());
+                model.addAttribute("maskedSubject", p == null ? null : mask(p.getName()));
+            }
+            audit.record(AuditAction.CERT_VERIFY, "진위확인 " + no.trim(), v == null ? "없음" : "있음");
+        }
+        return "civil/cert-verify";
+    }
+
+    static String mask(String name) {
+        if (name == null || name.isEmpty()) return "";
+        if (name.length() == 1) return "*";
+        if (name.length() == 2) return name.charAt(0) + "*";
+        return name.charAt(0) + "*".repeat(name.length() - 2) + name.charAt(name.length() - 1);
     }
 
     @GetMapping("/civil/certs")

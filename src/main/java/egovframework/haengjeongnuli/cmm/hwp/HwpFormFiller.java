@@ -64,6 +64,14 @@ public final class HwpFormFiller {
         if (locked(hwp)) {
             throw new IllegalArgumentException("암호가 걸렸거나 배포용으로 저장된 서식은 채울 수 없습니다.");
         }
+        fillInto(hwp, values);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        HWPWriter.toStream(hwp, out);
+        return out.toByteArray();
+    }
+
+    /** 읽어 둔 서식의 누름틀을 채운다 */
+    static void fillInto(HWPFile hwp, Map<String, String> values) throws Exception {
         Map<String, Integer> counts = new java.util.HashMap<>();
         for (Control c : ControlFinder.find(hwp, (c, p, sec) -> c.getType() == ControlType.FIELD_CLICKHERE)) {
             String n = ((ControlField) c).getName();
@@ -103,9 +111,6 @@ public final class HwpFormFiller {
                 para.deleteLineSeg();
             }
         }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        HWPWriter.toStream(hwp, out);
-        return out.toByteArray();
     }
 
     /** 누름틀 안에는 한 줄 글자만 넣는다 (줄바꿈·제어 문자는 띄어쓰기로) */

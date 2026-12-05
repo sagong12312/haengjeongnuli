@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('증명서 진위확인')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › 증명서 진위확인</span><h1>증명서 진위확인</h1></div>
+  <p class="hint">증명서에 적힌 문서확인번호(예: 2026-000123)로 행정누리에서 발급한 증명서인지 확인합니다. 이름은 일부를 가려 보여 줍니다.</p>
+  <form th:action="@{/civil/certs/verify}" method="get" class="search-bar">
+    <label for="vn" class="sr-only">문서확인번호</label><input id="vn" name="no" class="input" th:value="${no}" required maxlength="30" placeholder="문서확인번호">
+    <button type="submit" class="btn btn-primary">확인</button>
+  </form>
+  <section class="panel" th:if="${checked}">
+    <p th:if="${hit == null}" style="font-size:18px; color:var(--danger, #b00020);"><b>발급 기록이 없습니다.</b> 번호를 다시 확인하세요. 위조된 증명서일 수 있습니다.</p>
+    <table class="list" th:if="${hit != null}"><tbody>
+      <tr><th scope="row">결과</th><td><b>행정누리에서 발급한 증명서입니다.</b></td></tr>
+      <tr><th scope="row">문서확인번호</th><td th:text="${hit.issueNo}"></td></tr>
+      <tr><th scope="row">증명서</th><td th:text="${hit.certType}"></td></tr>
+      <tr><th scope="row">발급일시</th><td th:text="${#temporals.format(hit.issuedAt, 'yyyy-MM-dd HH:mm')}"></td></tr>
+      <tr th:if="${maskedSubject != null}"><th scope="row">대상자</th><td th:text="${maskedSubject}"></td></tr>
+      <tr><th scope="row">신청인</th><td th:text="${maskedName}"></td></tr>
+      <tr><th scope="row">발급 부서</th><td th:text="${hit.deptName}"></td></tr>
+    </tbody></table>
+  </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

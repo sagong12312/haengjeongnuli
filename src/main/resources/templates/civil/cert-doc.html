@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('증명서 발급')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('civil')}"></header>
+<main class="page">
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div><span class="crumb"><a th:href="@{/civil}">민원</a> › <a th:href="@{/civil/certs}">증명 발급대장</a> › 증명서 발급</span><h1>증명서 발급</h1></div>
+  <p class="hint">한글 서식함의 '증명' 서식을 행정등록부 값으로 채워 내려받습니다. 발급할 때마다 증명 발급대장에 기록되고, 발급번호가 문서확인번호로 서식에 적힙니다.
+    서식의 표 칸 이름(등록기준지·성명·행정등록번호·현주소 등)을 찾아 채우며, 누름틀을 넣은 서식은 누름틀도 채웁니다.</p>
+  <p th:if="${#lists.isEmpty(forms)}" class="hint">증명 분류의 한글(.hwp) 서식이 없습니다. <a th:href="@{/admin/forms}">한글 서식함</a>에 올리세요.</p>
+
+  <form th:action="@{/civil/certs/doc}" method="get" class="search-bar">
+    <input type="hidden" name="formId" th:value="${formId}">
+    <label for="dq" class="sr-only">대상자 찾기</label><input id="dq" name="q" class="input" th:value="${q}" placeholder="대상자 이름 또는 행정등록번호">
+    <button type="submit" class="btn btn-outline">대상자 찾기</button>
+    <a class="btn btn-plain" th:href="@{/civil/persons}">행정등록부</a>
+  </form>
+  <section class="panel flush" th:unless="${#lists.isEmpty(found)}">
+    <div class="table-wrap"><table class="list">
+      <thead><tr><th scope="col">이름</th><th scope="col">행정등록번호</th><th scope="col">생년월일</th><th scope="col">주소</th><th scope="col"></th></tr></thead>
+      <tbody><tr th:each="r : ${found}"><td th:text="${r.fullName}"></td><td th:text="${r.regNo}"></td><td th:text="${r.birthDate}"></td><td th:text="${r.address}"></td>
+        <td><a class="btn btn-sm btn-outline" th:href="@{/civil/certs/doc(formId=${formId}, personId=${r.personId})}">고르기</a></td></tr></tbody>
+    </table></div>
+  </section>
+
+  <form class="panel" th:action="@{/civil/certs/doc}" method="post" style="gap:16px;">
+    <h2>발급</h2>
+    <input type="hidden" name="personId" th:value="${person != null} ? ${person.personId} : ''">
+    <p th:if="${person == null}" class="hint">먼저 대상자를 찾아 고르세요.</p>
+    <p th:if="${person != null}" style="font-size:18px;">대상자: <b th:text="${person.fullName}">이름</b> · <span th:text="${person.regNo}">번호</span> · <span th:text="${person.address}">주소</span></p>
+    <div class="grid-fields" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="field"><label for="df">증명서 <span class="req">*</span></label><select id="df" name="formId" class="select" required>
+        <option value="">고르세요</option>
+        <option th:each="f : ${forms}" th:value="${f.formId}" th:text="${f.name}" th:selected="${formId != null and f.formId == formId}">서식</option></select></div>
+      <div class="field"><label for="dn">신청인 <span class="req">*</span></label><input id="dn" name="applicantName" class="input" required maxlength="100" th:value="${person != null} ? ${person.name} : ''"></div>
+      <div class="field"><label for="dt">신청인 구분</label><select id="dt" name="applicantType" class="select">
+        <option th:each="a : ${applicantTypes}" th:value="${a}" th:text="${a}">본인</option></select></div>
+      <div class="field"><label for="dp">용도 <span class="req">*</span></label><input id="dp" name="purpose" class="input" required maxlength="200" placeholder="예: 금융기관 제출"></div>
+    </div>
+    <label style="display:flex; gap:10px; align-items:center; font-size:18px;"><input type="checkbox" name="idChecked" value="true" style="width:22px; height:22px;" required> 신분증으로 신청인을 확인했습니다 (본인이 아니면 위임장·이해관계 소명 자료 확인)</label>
+    <div class="form-actions" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary btn-lg" th:disabled="${person == null}">발급하고 내려받기</button></div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
