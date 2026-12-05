@@ -71,6 +71,14 @@
     </th:block>
   </section>
 
+  <section class="panel" style="gap:6px;" th:with="mf=${@hwpFormService.list(true).?[category == '민원']}" th:unless="${#lists.isEmpty(@hwpFormService.list(true).?[category == '민원'])}">
+    <h2 style="margin:0;">민원 서식 (한글)</h2>
+    <p class="hint" style="margin:0;">누름틀이 있는 서식은 이 민원의 접수번호·민원인·담당자 등으로 채워서 받습니다. 누름틀이 없으면 빈 서식을 받습니다.</p>
+    <p style="margin:0; display:flex; flex-wrap:wrap; gap:6px;">
+      <a th:each="f : ${mf}" class="btn btn-outline btn-sm" th:href="${f.fillable} ? @{/forms/{fid}/fill(fid=${f.formId}, source='civil', sourceId=${c.complaintId})} : @{/forms/{fid}/file(fid=${f.formId})}"
+         th:text="${f.name} + (${f.fillable} ? ' (채우기)' : ' (빈 서식)')">서식</a></p>
+  </section>
+
   <section class="panel flush" th:unless="${#lists.isEmpty(sameList)}" aria-labelledby="same-title">
     <div class="panel-head"><h2 id="same-title">같은 민원인의 다른 민원 (최근 1년)</h2><span class="muted" th:text="${#lists.size(sameList)} + '건'">0건</span></div>
     <div class="table-wrap"><table class="list stack">

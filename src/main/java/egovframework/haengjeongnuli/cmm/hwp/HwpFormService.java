@@ -202,7 +202,43 @@ public class HwpFormService {
     }
 
     /** 채울 값: 공통 값 + 고른 자료(민원·영업소·건축)의 값. 볼 수 없는 자료면 null */
+    /**
+     * 서식의 칸 이름(표에 적힌 말)으로 누름틀 이름을 정해도 채워지도록 하는 별칭.
+     * 예: 시정명령서의 '명령담당자', 시정권고서의 '권고일시', 처리요청서의 '처리요청자', 처리서의 '처리처'.
+     */
+    public static final Map<String, String> ALIASES = new LinkedHashMap<>();
+    static {
+        for (String a : List.of("명령담당자", "권고담당자", "처리담당자", "작성자")) ALIASES.put(a, "담당자");
+        for (String a : List.of("명령담당자연락처", "권고담당자연락처", "담당자연락처", "처리담당자연락처")) ALIASES.put(a, "담당자전화");
+        for (String a : List.of("명령일시", "권고일시", "처리요청일시", "작성일자", "처리시작일자")) ALIASES.put(a, "작성일");
+        for (String a : List.of("행정처리번호", "행정등록번호", "처리번호", "접수번호")) ALIASES.put(a, "민원번호");
+        for (String a : List.of("처리요청자", "신청인", "민원인", "명령대상자", "권고대상자")) ALIASES.put(a, "성명");
+        for (String a : List.of("명령주소", "권고주소")) ALIASES.put(a, "주소");
+        for (String a : List.of("처리처", "처리부서")) ALIASES.put(a, "담당부서");
+        for (String a : List.of("처리요청내용", "요청사항", "요청내용")) ALIASES.put(a, "민원내용");
+        for (String a : List.of("명령내용", "권고내용")) ALIASES.put(a, "위반내용");
+        for (String a : List.of("처리의견", "처리결론", "처리의견및이유")) ALIASES.put(a, "처리결과");
+        ALIASES.put("연락처2", "팩스");
+        for (Map.Entry<String, String> a : ALIASES.entrySet()) {
+            KNOWN.putIfAbsent(a.getKey(), "'" + a.getValue() + "'과 같음 (" + KNOWN.getOrDefault(a.getValue(), "") + ")");
+        }
+    }
+
     public Map<String, String> values(String source, Long sourceId, LoginUser me) {
+        Map<String, String> v = baseValues(source, sourceId, me);
+        if (v == null) {
+            return null;
+        }
+        for (Map.Entry<String, String> a : ALIASES.entrySet()) {
+            String val = v.get(a.getValue());
+            if (val != null && !v.containsKey(a.getKey())) {
+                v.put(a.getKey(), val);
+            }
+        }
+        return v;
+    }
+
+    Map<String, String> baseValues(String source, Long sourceId, LoginUser me) {
         Map<String, String> v = new LinkedHashMap<>();
         v.put("기관명", nz(org.get("orgName")));
         v.put("발신명의", nz(org.get("senderTitle")));
