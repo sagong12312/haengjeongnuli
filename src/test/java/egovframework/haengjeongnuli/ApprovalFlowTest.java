@@ -205,7 +205,7 @@ class ApprovalFlowTest {
         drafter.mvc().perform(post("/approval/draft").param("action", "send")
                 .param("title", "건수 확인").param("body", "본문").param("finalApprover", approver.id()));
         approver.mvc().perform(get("/"))
-                .andExpect(content().string(containsString("color:var(--brand)\">1</strong><small>결재 대기")));
+                .andExpect(content().string(containsString("<span>결재 대기</span><strong>1</strong>")));
         approver.mvc().perform(get("/approval/draft")).andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("value=\"" + approver.id() + "\""))));
     }

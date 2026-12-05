@@ -6,11 +6,6 @@
 
 <main class="page">
   <div th:replace="~{fragments/layout :: flash}"></div>
-  <div th:if="${regDue > 0}" class="alert" role="status" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"
-       th:classappend="${regLate > 0} ? 'alert-error' : 'alert-success'">
-    <b th:text="'대장 기한: ' + (${regLate > 0} ? '지난 것 ' + ${regLate} + '건, ' : '') + '7일 안 ' + (${regDue - regLate}) + '건'">대장 기한</b>
-    <a class="btn btn-outline btn-sm" th:href="@{/reg}">대장 보기</a><a class="btn btn-outline btn-sm" th:href="@{/reg/calendar}">기한 달력</a>
-  </div>
   <div th:if="${securityPending > 0}" class="alert" role="alert" style="background:#FFF4E5; border:2px solid #E8A33D; color:#5C3B00; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
     <b th:text="'설치를 확인하지 않은 강제 안티바이러스 프로그램이 ' + ${securityPending} + '개 있습니다.'">강제 안티바이러스 프로그램</b>
     <a th:href="@{/security-apps}" class="btn btn-outline btn-sm">설치 안내 보기</a>
@@ -81,10 +76,12 @@
     <aside class="col-side">
       <section class="panel" aria-labelledby="todo-title" style="padding:22px; gap:14px;">
         <h2 id="todo-title">나의 할 일</h2>
-        <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px;">
-          <a class="stat center" th:href="@{/approval(box='wait')}"><strong style="font-size:30px; color:var(--brand)" th:text="${approvalWait}">0</strong><small>결재 대기</small></a>
-          <a class="stat center" th:href="@{/civil(status='IN_PROGRESS')}"><strong style="font-size:30px; color:var(--brand)" th:text="${civilSummary.inProgress}">0</strong><small>처리할 민원</small></a>
-          <a class="stat center orange" th:href="@{/civil}"><strong style="font-size:30px;" th:text="${civilSummary.imminent}">0</strong><small style="color:#6B3A0E">기한 임박</small></a>
+        <div class="todo-list">
+          <a class="todo-row" th:href="@{/approval(box='wait')}"><span>결재 대기</span><strong th:text="${approvalWait}">0</strong></a>
+          <a class="todo-row" th:href="@{/civil(status='IN_PROGRESS')}"><span>처리할 민원</span><strong th:text="${civilSummary.inProgress}">0</strong></a>
+          <a class="todo-row warn" th:href="@{/civil}"><span>기한 임박 민원</span><strong th:text="${civilSummary.imminent}">0</strong></a>
+          <a th:if="${regLate > 0}" class="todo-row warn" th:href="@{/reg/calendar}"><span>대장 기한 지남</span><strong th:text="${regLate}">0</strong></a>
+          <a th:if="${regDue - regLate > 0}" class="todo-row" th:href="@{/reg/calendar}"><span>대장 기한 7일 안</span><strong th:text="${regDue - regLate}">0</strong></a>
         </div>
       </section>
 

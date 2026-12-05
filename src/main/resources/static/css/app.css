@@ -105,7 +105,13 @@ h2 { margin: 0; font-size: 22px; font-weight: 800; }
 .stat.blue { background: var(--brand-tint); } .stat.blue strong { color: var(--brand); }
 .stat.orange { background: var(--orange-bg); } .stat.orange strong { color: var(--orange-strong); }
 .stat.red { background: var(--red-bg); } .stat.red strong { color: var(--red-fg); }
-.stat.center { align-items: center; }
+.stat.center { align-items: center; text-align: center; }
+/* 홈 › 나의 할 일: 이름 왼쪽, 건수 오른쪽 한 줄씩 */
+.todo-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.todo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 18px; }
+.todo-row:hover { background: var(--soft); }
+.todo-row strong { font-size: 24px; font-weight: 800; color: var(--brand); min-width: 2ch; text-align: right; }
+.todo-row.warn strong { color: var(--orange-strong); }
 
 /* 탭 */
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 2px solid var(--line); }
