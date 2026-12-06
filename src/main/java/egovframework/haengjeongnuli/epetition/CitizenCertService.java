@@ -250,6 +250,47 @@ public class CitizenCertService {
     /* ------------------------------------------------------------------ 전자민원 */
 
     /** 서명할 1회용 값 (5분). purpose: register | issue */
+    /** 미리 확인 중인 회원 (한 회원에 하나만) */
+    private final Set<Long> prechecking = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.ExecutorService precheckPool = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "npki-precheck");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /**
+     * 발급 전에 미리 확인: 회원이 인증서를 고르고 비밀번호를 넣는 동안, 연결된 인증서의 발급기관 확인·폐지 확인을
+     * 뒤에서 해 둔다 (결과는 10분 동안 기억되어 실제 발급 때 인증기관에 다시 묻지 않는다). 연결된 인증서일 때만.
+     */
+    public Map<String, Object> precheck(long memberId, String certB64) {
+        boolean started = false;
+        try {
+            if (certB64 != null && !certB64.isBlank() && certB64.length() < 24000) {
+                byte[] der = Base64.getDecoder().decode(certB64.trim());
+                X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+                List<Link> l = mapper.activeByMember(memberId);
+                if (!l.isEmpty() && fingerprint(cert).equals(l.get(0).getFingerprint()) && prechecking.add(memberId)) {
+                    started = true;
+                    precheckPool.execute(() -> {
+                        long t0 = System.nanoTime();
+                        try {
+                            checkCert(certB64);
+                            NpkiRevocation.Result rv = revocation == null ? null : revocation.check(cert, anchors);
+                            LOG.info("공동인증서 미리 확인 {}ms ({})", (System.nanoTime() - t0) / 1_000_000, rv == null ? "-" : rv.via() + " " + rv.status());
+                        } catch (Exception e) {
+                            LOG.info("공동인증서 미리 확인 못 함: {}", e.getMessage());
+                        } finally {
+                            prechecking.remove(memberId);
+                        }
+                    });
+                }
+            }
+        } catch (Exception e) {
+            // 미리 확인은 실패해도 발급 때 다시 확인한다
+        }
+        return Map.of("started", started);
+    }
+
     public Map<String, Object> challenge(long memberId, String purpose) {
         if (!"register".equals(purpose) && !"issue".equals(purpose)) throw bad("bad_request", "purpose 는 register 또는 issue 입니다.");
         long now = System.currentTimeMillis();

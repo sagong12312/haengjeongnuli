@@ -194,6 +194,9 @@ class CitizenNpkiTest {
         assertThat(forms.get("consents").toString()).contains("보유·이용 기간").contains("동의를 거부할 권리");
 
         Map<String, Object> iss = new LinkedHashMap<>();
+        // 발급 전 미리 확인: 연결된 인증서면 뒤에서 시작, 다른 회원·엉뚱한 값이면 하지 않음
+        assertThat(apiPost("/members/" + mid + "/npki/precheck", Map.of("cert", cert), 200).get("data").get("started").asBoolean()).isTrue();
+        assertThat(apiPost("/members/" + mid + "/npki/precheck", Map.of("cert", "not-a-cert"), 200).get("data").get("started").asBoolean()).isFalse();
         iss.put("formId", formId);
         iss.put("purpose", "회사 제출");
         iss.put("cert", cert);

@@ -328,6 +328,15 @@ public class EPetitionApiController {
         return ok(npki.challenge(id, req == null ? null : req.purpose()));
     }
 
+    public record PrecheckRequest(String cert) {}
+
+    /** 발급 전 인증서 미리 확인 (뒤에서 함, 바로 답함) */
+    @PostMapping("/members/{id:\\d+}/npki/precheck")
+    public ResponseEntity<Map<String, Object>> npkiPrecheck(@PathVariable long id, @RequestBody(required = false) PrecheckRequest req) {
+        members.get(id);
+        return ok(npki.precheck(id, req == null ? null : req.cert()));
+    }
+
     @GetMapping("/members/{id:\\d+}/npki")
     public ResponseEntity<Map<String, Object>> npkiStatus(@PathVariable long id) {
         members.get(id);

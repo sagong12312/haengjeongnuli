@@ -329,6 +329,7 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 | `GET /cert-forms` | 발급할 수 있는 증명서와 **개인정보 동의 문구**(`consents`, 창구 종이 동의서와 같은 문구) |
 | `POST /members/{id}/certs` `{formId, purpose, cert, signature, consent:true}` | 본인 증명서 PDF 바로 발급(`pdf` base64). 서명 문장 `HJN-NPKI\|issue\|{회원번호}\|{formId}\|{용도}\|{1회용 값}` |
 | `GET /members/{id}/certs` · `GET /members/{id}/certs/{문서확인번호}` | 내 발급 목록 · PDF 다시 받기 |
+| `POST /members/{id}/npki/precheck` `{cert}` | 발급 전 미리 확인. 연결된 인증서면 발급기관·폐지 확인을 뒤에서 시작하고 바로 `{started}` 로 답함 (결과는 10분 기억 → 실제 발급이 빨라짐). 전자민원은 회원이 인증서를 고르면 부름 |
 | `POST /certs/verify` `{issueNo, issueDate, regNo?, sha256?}` | 문서 진위확인. 발급일자(yyyy-MM-dd)가 맞아야 `found:true` (차례로 매긴 번호를 훑지 못하게). `sha256`(받은 PDF 파일의 SHA-256, 16진수 64자)을 주면 `fileChecked`·`fileMatched`로 보관 원본과 같은 파일인지 답함. 행정등록번호까지 맞으면 보관된 원본 PDF도 돌려줌. `hasOriginal`: 원본 파일 보관 여부 |
 
 - 묶는 방법: 창구 직원이 신분증으로 본인을 확인하고 서면 동의를 받은 뒤 행정등록부 화면에서 **연결코드**(8자리, 24시간, 한 번, 5번 틀리면 못 씀)를 만들어 줍니다. 인증서 소유자 이름(CN)이 행정등록부 이름과 같아야 연결됩니다.
