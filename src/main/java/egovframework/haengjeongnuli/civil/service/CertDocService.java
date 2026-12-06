@@ -7,6 +7,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
@@ -38,6 +40,7 @@ public class CertDocService {
     private final CertService certs;
     private final HwpFormService forms;
     private final OrgService org;
+    private static final Logger LOG = LoggerFactory.getLogger(CertDocService.class);
     private final java.nio.file.Path store;
 
     public CertDocService(PersonRegService persons, CertService certs, HwpFormService forms, OrgService org,
@@ -52,6 +55,13 @@ public class CertDocService {
     /** 전자민원(국민용) 주소. 증명서에 '어디서 진위확인하는지' 적는다. 비우면 기관 이름으로 안내 */
     @org.springframework.beans.factory.annotation.Value("${app.epetition.public-url:}")
     private String epetitionUrl = "";
+
+    @jakarta.annotation.PostConstruct
+    void warmUp() {
+        Thread t = new Thread(egovframework.haengjeongnuli.cmm.hwp.HwpPdf::warmUp, "cert-pdf-warmup");
+        t.setDaemon(true);
+        t.start();
+    }
 
     /** 증명서에 적는 진위확인 안내 */
     String verifyLine(String orgName) {
@@ -155,11 +165,15 @@ public class CertDocService {
     private Issued fill(HwpFormVO f, PersonVO p, Kind kind, CertDocWriter.Sheet s, CertService.Result r) {
         byte[] bytes;
         byte[] pdf;
+        long t0 = System.nanoTime();
         try (InputStream in = forms.open(f)) {
             bytes = CertDocWriter.write(in, s);
+            long t1 = System.nanoTime();
             pdf = egovframework.haengjeongnuli.cmm.hwp.HwpPdf.toPdf(bytes, f.getName() + " " + r.issueNo(), seal(kind));
+            long t2 = System.nanoTime();
             java.nio.file.Files.createDirectories(store);
             java.nio.file.Files.write(store.resolve(r.issueNo() + ".pdf"), pdf);
+            LOG.info("증명서 {} 만들기: 서식 채우기 {}ms, PDF 만들기 {}ms", r.issueNo(), (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000);
         } catch (Exception e) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return Issued.fail("서식을 채우지 못했습니다. 서식 파일을 확인하세요 (" + e.getClass().getSimpleName() + ").");

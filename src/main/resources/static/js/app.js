@@ -403,3 +403,16 @@
   kind.addEventListener('change', apply);
   apply();
 })();
+
+// 오래 걸리는 제출(증명서 발급 등): 누르면 단추를 잠그고 '…하는 중' 으로 바꿔 두 번 누르지 않게 한다
+(function () {
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || !form.hasAttribute || !form.hasAttribute('data-busy') || e.defaultPrevented) return;
+    var btn = form.querySelector('button[type="submit"]');
+    if (!btn) return;
+    btn.textContent = form.getAttribute('data-busy') || '처리하는 중…';
+    btn.setAttribute('aria-busy', 'true');
+    setTimeout(function () { btn.disabled = true; }, 0); // 제출이 먼저 나가게 한 박자 뒤에 잠근다
+  });
+})();

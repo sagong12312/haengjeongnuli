@@ -67,9 +67,33 @@ public class NpkiRevocation {
     private final int timeoutMs;
     private final Map<String, X509CRL> crlCache = new ConcurrentHashMap<>();
     private final Map<String, X509Certificate> issuerCache = new ConcurrentHashMap<>();
+    /** 확인 결과 (발급기관+일련번호 → 결과, 만료 시각). 같은 인증서로 잇달아 발급할 때 다시 묻지 않는다 */
+    private final Map<String, Object[]> resultCache = new ConcurrentHashMap<>();
+    /** 응답하지 않은 주소 → 다시 물어볼 시각. 그동안은 기다리지 않고 건너뛴다 (매번 시간 초과만큼 늦어지지 않게) */
+    private final Map<String, Long> downUntil = new ConcurrentHashMap<>();
+    static final long RESULT_TTL_MS = 10 * 60_000L;
+    static final long DOWN_MS = 10 * 60_000L;
+
+    private boolean down(String key) {
+        Long t = downUntil.get(key);
+        if (t == null) return false;
+        if (t > System.currentTimeMillis()) return true;
+        downUntil.remove(key);
+        return false;
+    }
+
+    /** 기억한 결과와 '응답 없음' 표시를 지운다 (시험용, 설정 바꾼 뒤) */
+    public void forget() {
+        resultCache.clear();
+        downUntil.clear();
+    }
+
+    private void markDown(String key) {
+        downUntil.put(key, System.currentTimeMillis() + DOWN_MS);
+    }
 
     public NpkiRevocation(@Value("${haengjeongnuli.npki.revocation:soft}") String mode,
-                          @Value("${haengjeongnuli.npki.revocation-timeout-ms:5000}") int timeoutMs) {
+                          @Value("${haengjeongnuli.npki.revocation-timeout-ms:3000}") int timeoutMs) {
         this.mode = switch (mode == null ? "" : mode.trim().toLowerCase()) {
             case "off" -> Mode.OFF;
             case "strict" -> Mode.STRICT;
@@ -86,16 +110,38 @@ public class NpkiRevocation {
     /** 폐지 여부. anchors: 신뢰하는 인증기관 인증서 (없으면 AIA 에서 받음) */
     public Result check(X509Certificate cert, Set<TrustAnchor> anchors) {
         if (mode == Mode.OFF) return new Result(Status.UNKNOWN, "off", "폐지 확인을 끈 상태");
+        String key = cert.getIssuerX500Principal().getName() + "#" + cert.getSerialNumber().toString(16);
+        Object[] hit = resultCache.get(key);
+        if (hit != null && (long) hit[1] > System.currentTimeMillis()) return (Result) hit[0];
+        Result r = checkNow(cert, anchors);
+        if (r.status() != Status.UNKNOWN) {
+            if (resultCache.size() > 5000) resultCache.clear();
+            resultCache.put(key, new Object[] {r, System.currentTimeMillis() + RESULT_TTL_MS});
+        }
+        return r;
+    }
+
+    private Result checkNow(X509Certificate cert, Set<TrustAnchor> anchors) {
         X509Certificate issuer = issuerOf(cert, anchors);
         if (issuer == null) return new Result(Status.UNKNOWN, "-", "발급기관 인증서를 찾지 못함");
         List<String> notes = new ArrayList<>();
         Uris aia = uris(cert, OID_AIA);
         if (!aia.ocsp.isEmpty()) {
-            Result r = ocsp(cert, issuer);
-            if (r.status() != Status.UNKNOWN) return r;
-            notes.add(r.detail());
+            String ok = "ocsp:" + aia.ocsp.get(0);
+            if (down(ok)) {
+                notes.add("OCSP 최근 응답 없음, 건너뜀");
+            } else {
+                Result r = ocsp(cert, issuer);
+                if (r.status() != Status.UNKNOWN) return r;
+                markDown(ok);
+                notes.add(r.detail());
+            }
         }
         for (String url : uris(cert, OID_CRLDP).all) {
+            if (down("crl:" + url)) {
+                notes.add("CRL 최근 받지 못함, 건너뜀 " + url);
+                continue;
+            }
             try {
                 X509CRL crl = crl(url, issuer);
                 if (crl == null) {
@@ -106,6 +152,7 @@ public class NpkiRevocation {
                         ? new Result(Status.REVOKED, "CRL", "폐지목록에 있음")
                         : new Result(Status.GOOD, "CRL", "폐지목록에 없음");
             } catch (Exception e) {
+                markDown("crl:" + url);
                 notes.add("CRL " + url + " " + e.getClass().getSimpleName());
             }
         }
@@ -168,6 +215,7 @@ public class NpkiRevocation {
         }
         for (String url : uris(cert, OID_AIA).caIssuers) {
             X509Certificate c = issuerCache.get(url);
+            if (c == null && down("aia:" + url)) continue;
             try {
                 if (c == null) {
                     byte[] der = url.startsWith("ldap") ? ldap(url, "cACertificate;binary") : http(url, 64 * 1024);
@@ -178,6 +226,7 @@ public class NpkiRevocation {
                     return c;
                 }
             } catch (Exception e) {
+                markDown("aia:" + url);
                 log.info("공동인증서 발급기관 인증서를 받지 못함 {}: {}", url, e.toString());
             }
         }

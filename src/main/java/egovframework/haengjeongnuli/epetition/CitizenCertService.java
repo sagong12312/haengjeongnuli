@@ -380,10 +380,13 @@ public class CitizenCertService {
         List<Link> l = mapper.activeByMember(memberId);
         if (l.isEmpty()) throw new EPetitionService.Problem(403, "no_cert", "연결된 공동인증서가 없습니다. 먼저 인증서를 연결해 주세요.");
         Link k = l.get(0);
+        long t0 = System.nanoTime();
         X509Certificate cert = checkCert(req.cert());
         if (!fingerprint(cert).equals(k.getFingerprint()))
             throw new EPetitionService.Problem(403, "other_cert", "연결된 공동인증서가 아닙니다. 인증서를 바꿨다면 다시 연결해 주세요.");
+        long t1 = System.nanoTime();
         NpkiRevocation.Result rv = checkRevocation(cert);
+        LOG.info("인터넷 발급 인증서 확인 {}ms, 폐지 확인 {}ms ({} {})", (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000, rv.via(), rv.status());
         String purpose = req.purpose().trim();
         if (!verifySig(cert, issueMessage(memberId, req.formId(), purpose, challenge), req.signature()))
             throw bad("bad_signature", "서명을 확인하지 못했습니다.");

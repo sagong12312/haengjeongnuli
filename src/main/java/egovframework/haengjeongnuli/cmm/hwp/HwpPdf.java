@@ -170,10 +170,29 @@ public final class HwpPdf {
         return new HwpPdf(HWPReader.fromInputStream(new ByteArrayInputStream(hwpBytes)), 1.0).html(title);
     }
 
+    /** 글꼴 파일은 한 번만 읽어 둔다 (증명서마다 7MB 를 다시 읽지 않게) */
+    private static final java.util.Map<String, byte[]> FONTS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static InputStream font(String name) {
-        InputStream in = HwpPdf.class.getResourceAsStream("/fonts/" + name);
-        if (in == null) throw new IllegalStateException("글꼴 파일이 없습니다: " + name);
-        return in;
+        byte[] b = FONTS.computeIfAbsent(name, n -> {
+            try (InputStream in = HwpPdf.class.getResourceAsStream("/fonts/" + n)) {
+                if (in == null) throw new IllegalStateException("글꼴 파일이 없습니다: " + n);
+                return in.readAllBytes();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        return new ByteArrayInputStream(b);
+    }
+
+    /** 서버를 켤 때 한 번 미리 그려 둔다 (첫 발급이 느리지 않게: 글꼴 읽기, 변환기 준비) */
+    public static void warmUp() {
+        try {
+            protect(render("<html><head><style>body{font-family:'" + FONT + "','" + HANJA + "';}</style></head>"
+                    + "<body><p>행정누리 準備</p><p style='font-weight:700'>증명서</p></body></html>"));
+        } catch (Exception e) {
+            // 미리 그리기는 실패해도 상관없다
+        }
     }
 
     /** 고치기·주석 달기를 막는다. 여는 데는 비밀번호가 없고, 권한 비밀번호는 아무도 모르게 매번 새로 만든다 */

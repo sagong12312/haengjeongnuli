@@ -88,8 +88,12 @@ class NpkiRevocationTest {
         assertThat(r.check(revoked, anchors)).extracting(NpkiRevocation.Result::status, NpkiRevocation.Result::via)
                 .containsExactly(NpkiRevocation.Status.REVOKED, "OCSP");
 
-        // OCSP 가 안 되면 폐지목록으로
+        // 같은 인증서는 10분 동안 다시 묻지 않는다 (서버가 꺼져도 앞 결과)
         ocspUp.set(false);
+        assertThat(r.check(revoked, anchors).via()).isEqualTo("OCSP");
+
+        // OCSP 가 안 되면 폐지목록으로
+        r.forget();
         assertThat(r.check(revoked, anchors)).extracting(NpkiRevocation.Result::status, NpkiRevocation.Result::via)
                 .containsExactly(NpkiRevocation.Status.REVOKED, "CRL");
         assertThat(r.check(good, anchors)).extracting(NpkiRevocation.Result::status, NpkiRevocation.Result::via)
@@ -102,6 +106,11 @@ class NpkiRevocationTest {
         assertThat(unknown.status()).isEqualTo(NpkiRevocation.Status.UNKNOWN);
         assertThat(unknown.detail()).contains("CRL");
         ocspUp.set(true);
+        // 방금 응답하지 않은 주소는 10분 동안 기다리지 않고 건너뛴다
+        NpkiRevocation.Result skipped = fresh.check(revoked, Set.of());
+        assertThat(skipped.status()).isEqualTo(NpkiRevocation.Status.UNKNOWN);
+        assertThat(skipped.detail()).contains("건너뜀");
+        fresh.forget();
         assertThat(fresh.check(revoked, Set.of()).status()).isEqualTo(NpkiRevocation.Status.REVOKED);
 
         // 끄면 확인하지 않는다
