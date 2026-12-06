@@ -329,7 +329,7 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
 | `GET /cert-forms` | 발급할 수 있는 증명서와 **개인정보 동의 문구**(`consents`, 창구 종이 동의서와 같은 문구) |
 | `POST /members/{id}/certs` `{formId, purpose, cert, signature, consent:true}` | 본인 증명서 PDF 바로 발급(`pdf` base64). 서명 문장 `HJN-NPKI\|issue\|{회원번호}\|{formId}\|{용도}\|{1회용 값}` |
 | `GET /members/{id}/certs` · `GET /members/{id}/certs/{문서확인번호}` | 내 발급 목록 · PDF 다시 받기 |
-| `POST /certs/verify` `{issueNo, regNo?}` | 문서 진위확인. 행정등록번호까지 맞으면 보관된 원본 PDF도 돌려줌 |
+| `POST /certs/verify` `{issueNo, issueDate, regNo?, sha256?}` | 문서 진위확인. 발급일자(yyyy-MM-dd)가 맞아야 `found:true` (차례로 매긴 번호를 훑지 못하게). `sha256`(받은 PDF 파일의 SHA-256, 16진수 64자)을 주면 `fileChecked`·`fileMatched`로 보관 원본과 같은 파일인지 답함. 행정등록번호까지 맞으면 보관된 원본 PDF도 돌려줌. `hasOriginal`: 원본 파일 보관 여부 |
 
 - 묶는 방법: 창구 직원이 신분증으로 본인을 확인하고 서면 동의를 받은 뒤 행정등록부 화면에서 **연결코드**(8자리, 24시간, 한 번, 5번 틀리면 못 씀)를 만들어 줍니다. 인증서 소유자 이름(CN)이 행정등록부 이름과 같아야 연결됩니다.
 - 공인 루트 확인: `haengjeongnuli.npki.trust-dir` 에 최상위인증기관·공인인증기관 인증서(.der/.cer/.crt)를 두면 인증서 경로를 검증합니다. 비워 두면 창구 연결코드로만 묶습니다. 인증서는 한국정보인증·코스콤·금융결제원 등 공인 인증기관이 발급한 것을 그대로 씁니다(행정누리가 발급하지 않음). 루트 인증서는 KISA 전자서명인증관리센터(rootca.kisa.or.kr)에서 받습니다. 저장소의 `config/npki-trust/` 에 KISA RootCA 5 와 5개 인증기관 인증서(2026-04 배포)를 넣어 두었습니다. 켜면 시작할 때 KISA RootCA 4 를 인증기관 디렉터리(LDAP)에서 받아 지문을 확인해 저장하고(`haengjeongnuli.npki.fetch-root4`, 기본 true), 발급 인증기관 인증서는 사용자 인증서의 AIA 주소에서 받아 검증합니다. 로그에 RootCA 4 저장 성공이 보이는지 확인하세요(폴더 README 참고).
@@ -338,6 +338,7 @@ function signHeaders(secret, method, pathAndQuery, body /* Buffer */) {
   - `haengjeongnuli.npki.revocation-timeout-ms` (기본 5000)
   - 폐지된 인증서: 400 `cert_revoked`. 응답에 `revocation` (`GOOD`/`REVOKED`/`UNKNOWN`) 포함.
   - 서버가 인증기관 OCSP·CRL 주소(HTTP 80, LDAP 389)에 나갈 수 있어야 합니다.
+- 증명서에 적는 진위확인 주소: `app.epetition.public-url`(`APP_EPETITION_PUBLIC_URL`)에 국민이 여는 전자민원 주소를 넣으면 발급하는 증명서에 "진위확인: <주소>/verify 에서 문서확인번호와 발급일자로 확인" 줄이 들어갑니다. 비우면 기관 이름으로 안내합니다. `scripts/start-all.ps1` 은 `-EPetitionUrl` 로 정하거나, 없으면 `-PublicHost`·이 PC 주소로 정합니다. 전자민원 `/verify?no=2026-000123&date=2026-01-31` 처럼 열면 칸이 채워집니다.
 - 주민등록번호를 쓰지 않으므로 인증서의 VID(식별번호 확인) 대조는 하지 않습니다.
 
 ## 6. 전자민원 쪽에서 지켜야 할 것

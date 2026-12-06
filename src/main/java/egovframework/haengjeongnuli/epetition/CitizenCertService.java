@@ -427,13 +427,27 @@ public class CitizenCertService {
     }
 
     /**
-     * 문서 진위확인 (누구나): 문서확인번호로 발급 사실·종류·발급일·가린 이름을 보여 준다.
+     * 문서 진위확인 (누구나): 문서확인번호와 발급일자로 발급 사실·종류·발급일·가린 이름을 보여 준다.
+     * 번호가 차례로 매겨져 있어 번호만으로 남의 발급 내역을 훑지 못하게, 발급일자가 맞아야 '있음'으로 답한다.
      * 문서에 적힌 행정등록번호까지 맞게 넣으면 보관된 원본 PDF 를 돌려줘 받은 문서와 대조할 수 있다.
+     * 받은 PDF 파일의 SHA-256(sha256, 16진수)을 주면 보관된 원본과 같은 파일인지 알려 준다.
      */
-    public Map<String, Object> verify(String issueNo, String regNo) {
+    public Map<String, Object> verify(String issueNo, String regNo, String issueDate, String sha256) {
         String no = issueNo == null ? "" : issueNo.trim();
         if (!no.matches("\\d{4}-\\d{6}")) throw bad("bad_request", "문서확인번호는 2026-000123 모양입니다.");
+        java.time.LocalDate day;
+        try {
+            day = java.time.LocalDate.parse(issueDate == null ? "" : issueDate.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw bad("bad_request", "발급일자를 2026-01-31 모양으로 넣어 주세요.");
+        }
+        byte[] hash = null;
+        if (sha256 != null && !sha256.isBlank()) {
+            if (!sha256.trim().matches("[0-9a-fA-F]{64}")) throw bad("bad_request", "파일 확인값이 올바르지 않습니다.");
+            hash = HexFormat.of().parseHex(sha256.trim());
+        }
         CertIssueVO v = certs.find(no);
+        if (v != null && (v.getIssuedAt() == null || !v.getIssuedAt().toLocalDate().equals(day))) v = null;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("issueNo", no);
         out.put("found", v != null);
@@ -444,6 +458,12 @@ public class CitizenCertService {
         out.put("subject", p == null ? null : mask(p.getName()));
         out.put("applicant", mask(v.getApplicantName()));
         out.put("issuedBy", v.getMemberId() != null ? "인터넷 발급" : "창구 발급");
+        out.put("hasOriginal", docs.hasPdf(v.getIssueNo()));
+        if (hash != null) {
+            Boolean same = docs.sameAsOriginal(v.getIssueNo(), hash);
+            out.put("fileChecked", true);
+            out.put("fileMatched", Boolean.TRUE.equals(same));
+        }
         boolean regOk = regNo != null && !regNo.isBlank() && v.getRegNo() != null
                 && MessageDigest.isEqual(v.getRegNo().replaceAll("[^0-9A-Za-z]", "").getBytes(StandardCharsets.UTF_8),
                         regNo.replaceAll("[^0-9A-Za-z]", "").getBytes(StandardCharsets.UTF_8));

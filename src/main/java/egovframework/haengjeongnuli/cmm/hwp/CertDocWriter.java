@@ -48,6 +48,8 @@ public final class CertDocWriter {
         public final Map<String, String> prefixes = new LinkedHashMap<>();
         public LocalDate issueDate = LocalDate.now();
         public String note;
+        /** 진위확인 안내 한 줄 (note 아래에 쓴다) */
+        public String verifyLine;
         /** 머리말에 문서확인번호가 없으면 머리말 맨 앞에 "문서확인번호: 이 값" 을 넣는다 */
         public String headerNo;
 
@@ -90,7 +92,7 @@ public final class CertDocWriter {
             }
         }
         if (!noteDone[0] && s.note != null) {
-            note(hwp, s.note);
+            note(hwp, s.note, s.verifyLine);
         }
         HwpFormFiller.fillInto(hwp, s.values);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -227,7 +229,7 @@ public final class CertDocWriter {
                 String n = norm(text(cells.get(i)));
                 List<List<String>> after = s.labels.get(n);
                 if (n.equals(norm("기타 행정 참고 사항")) && s.note != null && after == null) {
-                    after = List.of(List.of(s.note));
+                    after = List.of(s.verifyLine == null ? List.of(s.note) : List.of(s.note, s.verifyLine));
                     noteDone[0] = true;
                 }
                 if (after != null) {
@@ -501,7 +503,7 @@ public final class CertDocWriter {
     }
 
     /** 참고 칸이 없는 서식: 발급 기관 줄 다음의 빈 문단에 문서확인번호를 쓴다 */
-    private static void note(HWPFile hwp, String note) {
+    private static void note(HWPFile hwp, String note, String verifyLine) {
         for (Section sec : hwp.getBodyText().getSectionList()) {
             int dateAt = -1;
             for (int i = 0; i < sec.getParagraphCount(); i++) {
@@ -515,6 +517,11 @@ public final class CertDocWriter {
                 if (text(p).isBlank() && !hasControls(p)) {
                     // 날짜 줄과 같은 보통 글자로 (발급기관 줄의 큰 굵은 글자를 물려받지 않게)
                     rewrite(p, note, charShape(sec.getParagraph(dateAt)));
+                    if (verifyLine != null && i + 1 < sec.getParagraphCount()) {
+                        Paragraph q = sec.getParagraph(i + 1);
+                        if (text(q).isBlank() && !hasControls(q)) rewrite(q, verifyLine, charShape(sec.getParagraph(dateAt)));
+                        else rewrite(p, note + "  " + verifyLine, charShape(sec.getParagraph(dateAt)));
+                    }
                     return;
                 }
             }

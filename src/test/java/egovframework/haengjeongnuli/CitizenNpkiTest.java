@@ -218,20 +218,39 @@ class CitizenNpkiTest {
         iss.put("signature", sign(CitizenCertService.issueMessage(other, formId, "회사 제출", ch)));
         assertThat(apiPost("/members/" + other + "/certs", iss, 403).get("error").asText()).isEqualTo("no_cert");
 
-        // 문서 진위확인: 번호만 → 발급 사실, 행정등록번호까지 → 원본
-        JsonNode v = apiPost("/certs/verify", Map.of("issueNo", issueNo), 200).get("data");
+        // 문서 진위확인: 번호+발급일자 → 발급 사실, 행정등록번호까지 → 원본, 파일 지문 → 같은 파일인지
+        String day = java.time.LocalDate.now().toString();
+        JsonNode v = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day), 200).get("data");
         assertThat(v.get("found").asBoolean()).isTrue();
         assertThat(v.get("subject").asText()).isEqualTo("홍*동");
         assertThat(v.get("issuedBy").asText()).isEqualTo("인터넷 발급");
+        assertThat(v.get("hasOriginal").asBoolean()).isTrue();
         assertThat(v.has("pdf")).isFalse();
-        JsonNode v2 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "regNo", "000"), 200).get("data");
+        assertThat(v.has("fileChecked")).isFalse();
+        // 발급일자가 다르면 없는 것과 같이 답한다 (번호 훑기 막기)
+        JsonNode wrongDay = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", "2001-01-01"), 200).get("data");
+        assertThat(wrongDay.get("found").asBoolean()).isFalse();
+        assertThat(wrongDay.has("certType")).isFalse();
+        apiPost("/certs/verify", Map.of("issueNo", issueNo), 400);
+        apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day, "sha256", "zz"), 400);
+        byte[] original = java.util.Base64.getDecoder().decode(doc.get("pdf").asText());
+        String good = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(original));
+        byte[] edited = original.clone();
+        edited[edited.length / 2] ^= 1;
+        String bad = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(edited));
+        JsonNode f1 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day, "sha256", good), 200).get("data");
+        assertThat(f1.get("fileChecked").asBoolean()).isTrue();
+        assertThat(f1.get("fileMatched").asBoolean()).isTrue();
+        JsonNode f2 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day, "sha256", bad), 200).get("data");
+        assertThat(f2.get("fileMatched").asBoolean()).isFalse();
+        JsonNode v2 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day, "regNo", "000"), 200).get("data");
         assertThat(v2.get("regNoMatched").asBoolean()).isFalse();
         assertThat(v2.has("pdf")).isFalse();
-        JsonNode v3 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "regNo", p.getRegNo()), 200).get("data");
+        JsonNode v3 = apiPost("/certs/verify", Map.of("issueNo", issueNo, "issueDate", day, "regNo", p.getRegNo()), 200).get("data");
         assertThat(v3.get("regNoMatched").asBoolean()).isTrue();
         assertThat(v3.get("pdf").asText()).isEqualTo(doc.get("pdf").asText());
-        assertThat(apiPost("/certs/verify", Map.of("issueNo", "1999-000001"), 200).get("data").get("found").asBoolean()).isFalse();
-        apiPost("/certs/verify", Map.of("issueNo", "abc"), 400);
+        assertThat(apiPost("/certs/verify", Map.of("issueNo", "1999-000001", "issueDate", day), 200).get("data").get("found").asBoolean()).isFalse();
+        apiPost("/certs/verify", Map.of("issueNo", "abc", "issueDate", day), 400);
 
         // 해지하면 발급 못 함
         assertThat(apiPost("/members/" + mid + "/npki/revoke", Map.of(), 200).get("data").get("linked").asBoolean()).isFalse();

@@ -23,6 +23,8 @@ param(
     [switch]$Internet,
     # 밖에서 쓸 주소: 집 공인 IP 또는 DDNS 이름(예: myhome.iptime.org). 인증서에 넣는다
     [string]$PublicHost = '',
+    # 증명서에 '여기서 진위확인' 으로 적을 전자민원 주소 (예: https://minwon.example.go.kr). 비우면 이 PC 주소로
+    [string]$EPetitionUrl = '',
     # 전자민원 공동인증서가 공인 인증기관(KISA) 발급인지 확인 켜기. 한 번 켜서 KISA RootCA 4 를 받아 두면 다음부터는 저절로 켜짐
     [switch]$NpkiTrust
 )
@@ -209,6 +211,17 @@ $env:APP_SSL_KEYSTORE_PASSWORD = $tlsPass
 $env:APP_EPETITION_ENABLED = 'true'
 $env:APP_EPETITION_SECRET = $secret
 $env:APP_EPETITION_NETWORKS = '127.0.0.1/32,::1/128'
+# 증명서에 적을 진위확인 주소 (국민이 여는 전자민원 주소). -EPetitionUrl 로 직접 정할 수 있다
+if ($EPetitionUrl -ne '') {
+    $env:APP_EPETITION_PUBLIC_URL = $EPetitionUrl
+} elseif ($Internet -and $PublicHost -ne '') {
+    $env:APP_EPETITION_PUBLIC_URL = "https://${PublicHost}:$EPetitionPort"
+} elseif ($homeAddrs.Count -gt 0) {
+    $env:APP_EPETITION_PUBLIC_URL = "https://$(@($homeAddrs)[0]):$EPetitionPort"
+} else {
+    $env:APP_EPETITION_PUBLIC_URL = "https://localhost:$EPetitionPort"
+}
+Write-Host "증명서에 적을 진위확인 주소: $($env:APP_EPETITION_PUBLIC_URL)/verify"
 # 전자민원: 같은 PC 안의 행정누리를 HTTPS 로 부르고(위 인증서를 믿음), 휴대폰에도 HTTPS 로만 연다
 $env:NURI_BASE_URL = "https://127.0.0.1:$NuriPort"
 $env:NURI_CA_FILE = $cer

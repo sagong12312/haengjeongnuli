@@ -49,6 +49,20 @@ public class CertDocService {
         this.store = files.getRoot().resolve("certs");
     }
 
+    /** 전자민원(국민용) 주소. 증명서에 '어디서 진위확인하는지' 적는다. 비우면 기관 이름으로 안내 */
+    @org.springframework.beans.factory.annotation.Value("${app.epetition.public-url:}")
+    private String epetitionUrl = "";
+
+    /** 증명서에 적는 진위확인 안내 */
+    String verifyLine(String orgName) {
+        String u = epetitionUrl == null ? "" : epetitionUrl.trim().replaceAll("/+$", "");
+        if (!u.matches("https?://[A-Za-z0-9.\\-:\\[\\]]+(/[A-Za-z0-9._~\\-/]*)?")) u = "";
+        String where = u.isEmpty()
+                ? (orgName == null || orgName.isBlank() ? "" : orgName + " ") + "전자민원 누리집의 '문서 진위확인'"
+                : u + "/verify (전자민원 › 문서 진위확인) ";
+        return "진위확인: " + where + "에서 문서확인번호와 발급일자로 확인할 수 있습니다 (PDF 파일은 원본 그대로인지도 확인).";
+    }
+
     private static final java.util.regex.Pattern NO = java.util.regex.Pattern.compile("\\d{4}-\\d{6,}");
 
     /** 발급한 증명서 PDF (문서확인번호로). 없으면 null */
@@ -59,6 +73,21 @@ public class CertDocService {
             return java.nio.file.Files.exists(f) ? java.nio.file.Files.readAllBytes(f) : null;
         } catch (java.io.IOException e) {
             return null;
+        }
+    }
+
+    /**
+     * 받은 PDF 파일이 보관된 원본과 같은 파일인지 (SHA-256 비교). 원본이 없으면 null.
+     * 같은 파일을 다시 저장·인쇄·스캔하면 내용이 같아도 다르게 나온다.
+     */
+    public Boolean sameAsOriginal(String issueNo, byte[] sha256) {
+        byte[] pdf = pdf(issueNo);
+        if (pdf == null) return null;
+        if (sha256 == null || sha256.length != 32) return false;
+        try {
+            return java.security.MessageDigest.isEqual(java.security.MessageDigest.getInstance("SHA-256").digest(pdf), sha256);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -157,6 +186,14 @@ public class CertDocService {
         return List.of(p.getRemark().split("\n"));
     }
 
+    /** 참고 사항 줄 아래에 진위확인 안내를 붙인다 (참고 사항이 비었으면 안내만) */
+    static List<String> withVerify(List<String> lines, String verify) {
+        List<String> out = new ArrayList<>();
+        for (String l : lines) if (!l.isBlank()) out.add(l);
+        out.add(verify);
+        return out;
+    }
+
     private static String d(LocalDate x) { return x == null ? "" : x.format(ISO); }
     private static String ko(LocalDate x) { return x == null ? "" : x.format(KO); }
     private static String nz(String s) { return s == null ? "" : s; }
@@ -182,6 +219,7 @@ public class CertDocService {
         s.issueDate = now.toLocalDate();
         s.headerNo = issueNo;
         s.note = "문서확인번호 " + issueNo + " · 발급 " + now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        s.verifyLine = verifyLine(orgName);
         PersonVO subject = p;
         if (kind == Kind.FULL && p.getHouseholdId() != null && !p.isHead()) {
             PersonVO head = persons.get(p.getHouseholdId());
@@ -233,7 +271,7 @@ public class CertDocService {
                 s.prefixes.put("[신고인]", "[신고인]  " + ("이관".equals(p.getRegReason()) ? "이관 (" + nz(p.getFromOrg()) + ")" : nz(p.getReporter())));
             }
             case FULL -> {
-                s.label("기타 행정 참고 사항", List.of(remarks(subject)));
+                s.label("기타 행정 참고 사항", List.of(withVerify(remarks(subject), s.verifyLine)));
                 s.note = null; // 문서확인번호는 머리말에
                 PersonHistVO hm = lastMove(subject);
                 s.label("현주소:", List.of(List.of(subject.getAddress()),
@@ -251,7 +289,7 @@ public class CertDocService {
                 }
             }
             case ABSTRACT -> {
-                s.label("기타 행정 참고 사항", List.of(remarks(p)));
+                s.label("기타 행정 참고 사항", List.of(withVerify(remarks(p), s.verifyLine)));
                 s.note = null;
                 int no = 1;
                 for (PersonHistVO h : persons.history(p.getPersonId())) {

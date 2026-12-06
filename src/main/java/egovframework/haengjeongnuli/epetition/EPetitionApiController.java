@@ -386,14 +386,15 @@ public class EPetitionApiController {
         return ok(out);
     }
 
-    public record VerifyRequest(String issueNo, String regNo) {}
+    public record VerifyRequest(String issueNo, String regNo, String issueDate, String sha256) {}
 
     @PostMapping("/certs/verify")
     public ResponseEntity<Map<String, Object>> verifyCert(@RequestBody(required = false) VerifyRequest req,
                                                           @RequestHeader(value = "X-EP-Client-IP", required = false) String clientIp) {
-        Map<String, Object> out = npki.verify(req == null ? null : req.issueNo(), req == null ? null : req.regNo());
+        Map<String, Object> out = req == null ? npki.verify(null, null, null, null) : npki.verify(req.issueNo(), req.regNo(), req.issueDate(), req.sha256());
         audit.recordAs(EPetitionService.REGISTER_ID, AuditAction.CERT_VERIFY, "진위확인 " + out.get("issueNo"),
-                (Boolean.TRUE.equals(out.get("found")) ? "있음" : "없음") + (Boolean.TRUE.equals(out.get("regNoMatched")) ? " 원본대조" : "") + " " + client(clientIp));
+                (Boolean.TRUE.equals(out.get("found")) ? "있음" : "없음") + (Boolean.TRUE.equals(out.get("regNoMatched")) ? " 원본대조" : "")
+                        + (out.containsKey("fileMatched") ? (Boolean.TRUE.equals(out.get("fileMatched")) ? " 파일일치" : " 파일다름") : "") + " " + client(clientIp));
         return ok(out);
     }
 

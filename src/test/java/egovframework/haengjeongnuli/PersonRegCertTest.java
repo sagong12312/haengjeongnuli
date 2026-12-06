@@ -175,11 +175,26 @@ class PersonRegCertTest {
                 assertThat(text.replace(" ", "")).as(c[0] + " → " + c[i]).contains(c[i].replace(" ", ""));
             }
             assertThat(text).as(c[0]).contains(issueNo).doesNotContain("홍길동").doesNotContain("????");
+            assertThat(text.replace(" ", "")).as(c[0] + " 진위확인 안내").contains("진위확인:").contains("문서진위확인").contains("발급일자로확인할수있습니다");
             assertThat(text.replace(" ", "")).as(c[0] + " 머리말 문서확인번호").containsPattern("문서확인번호:?" + issueNo);
             assertThat(certs.find(issueNo).getRegNo()).isEqualTo(persons.get(subject).getRegNo());
             String v = TestUsers.mvcAs(ctx, TestUsers.general()).perform(get("/civil/certs/verify").param("no", issueNo)).andReturn().getResponse()
                     .getContentAsString(StandardCharsets.UTF_8);
             assertThat(v).contains("행정누리에서 발급한 증명서입니다").contains(c[0]).contains("누**마").doesNotContain("누리엄마");
+            // 받은 PDF 파일 진본확인: 원본 그대로면 같음, 한 바이트라도 바뀌면 다름
+            byte[] orig = pdf;
+            byte[] changed = orig.clone();
+            changed[changed.length / 2] ^= 1;
+            String same = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/civil/certs/verify")
+                    .file(new org.springframework.mock.web.MockMultipartFile("file", "a.pdf", "application/pdf", orig)).param("no", issueNo)
+                    .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(same).contains("보관된 원본과 같은 파일입니다").contains("보관된 원본 보기");
+            String diff = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/civil/certs/verify")
+                    .file(new org.springframework.mock.web.MockMultipartFile("file", "a.pdf", "application/pdf", changed)).param("no", issueNo)
+                    .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(diff).contains("원본과 다른 파일입니다");
         }
         assertThat(mvc.perform(get("/civil/certs/verify").param("no", "2026-999999")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("발급 기록이 없습니다");

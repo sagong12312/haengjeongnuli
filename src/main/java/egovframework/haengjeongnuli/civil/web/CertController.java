@@ -117,19 +117,61 @@ public class CertController {
     /** 문서확인번호로 진위확인: 발급 사실·종류·발급일과 가린 이름만 보여 준다 */
     @GetMapping("/civil/certs/verify")
     public String verify(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String no, Model model) {
-        model.addAttribute("no", no);
+        CertIssueVO v = lookup(me, no, model);
         if (no != null && !no.isBlank()) {
-            CertIssueVO v = certs.find(no);
-            model.addAttribute("checked", true);
-            model.addAttribute("hit", v);
-            if (v != null) {
-                model.addAttribute("maskedName", mask(v.getApplicantName()));
-                egovframework.haengjeongnuli.civil.service.PersonVO p = v.getRegNo() == null ? null : persons.byRegNo(v.getRegNo());
-                model.addAttribute("maskedSubject", p == null ? null : mask(p.getName()));
-            }
             audit.record(AuditAction.CERT_VERIFY, "진위확인 " + no.trim(), v == null ? "없음" : "있음");
         }
         return "civil/cert-verify";
+    }
+
+    /** 받은 증명서 PDF 파일이 보관된 원본과 같은 파일인지 (내용 지문 SHA-256 비교) */
+    @PostMapping("/civil/certs/verify")
+    public String verifyFile(@AuthenticationPrincipal LoginUser me, @RequestParam(required = false) String no,
+                             @RequestParam(required = false) org.springframework.web.multipart.MultipartFile file, Model model) throws java.io.IOException {
+        CertIssueVO v = lookup(me, no, model);
+        if (v == null) {
+            return "civil/cert-verify";
+        }
+        if (file == null || file.isEmpty()) {
+            model.addAttribute("fileMessage", "확인할 PDF 파일을 고르세요.");
+            return "civil/cert-verify";
+        }
+        if (file.getSize() > 20L * 1024 * 1024) {
+            model.addAttribute("fileMessage", "20MB 넘는 파일은 증명서 PDF 가 아닙니다.");
+            return "civil/cert-verify";
+        }
+        byte[] hash;
+        try (java.io.InputStream in = file.getInputStream()) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+            hash = md.digest();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        Boolean same = docs.sameAsOriginal(v.getIssueNo(), hash);
+        model.addAttribute("fileChecked", true);
+        model.addAttribute("fileMatched", same);
+        audit.record(AuditAction.CERT_VERIFY, "파일 진본확인 " + v.getIssueNo(), same == null ? "원본 없음" : same ? "같음" : "다름");
+        return "civil/cert-verify";
+    }
+
+    private CertIssueVO lookup(LoginUser me, String no, Model model) {
+        model.addAttribute("no", no);
+        if (no == null || no.isBlank()) return null;
+        CertIssueVO v = certs.find(no.trim());
+        model.addAttribute("checked", true);
+        model.addAttribute("hit", v);
+        if (v != null) {
+            model.addAttribute("maskedName", mask(v.getApplicantName()));
+            egovframework.haengjeongnuli.civil.service.PersonVO p = v.getRegNo() == null ? null : persons.byRegNo(v.getRegNo());
+            model.addAttribute("maskedSubject", p == null ? null : mask(p.getName()));
+            model.addAttribute("issuedBy", v.getMemberId() != null ? "인터넷 발급" : "창구 발급");
+            boolean has = docs.hasPdf(v.getIssueNo());
+            model.addAttribute("hasOriginal", has);
+            model.addAttribute("canViewOriginal", has && certs.canUse(me));
+        }
+        return v;
     }
 
     static String mask(String name) {

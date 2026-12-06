@@ -5,7 +5,7 @@
 <header th:replace="~{fragments/layout :: header('civil')}"></header>
 <main class="page">
   <div><span class="crumb"><a th:href="@{/civil}">민원</a> › 증명서 진위확인</span><h1>증명서 진위확인</h1></div>
-  <p class="hint">증명서에 적힌 문서확인번호(예: 2026-000123)로 행정누리에서 발급한 증명서인지 확인합니다. 이름은 일부를 가려 보여 줍니다.</p>
+  <p class="hint">증명서에 적힌 문서확인번호(예: 2026-000123)로 행정누리에서 발급한 증명서인지 확인합니다. 이름은 일부를 가려 보여 줍니다. PDF 파일로 받은 증명서는 아래에서 파일이 원본 그대로인지도 확인할 수 있습니다.</p>
   <form th:action="@{/civil/certs/verify}" method="get" class="search-bar">
     <label for="vn" class="sr-only">문서확인번호</label><input id="vn" name="no" class="input" th:value="${no}" required maxlength="30" placeholder="문서확인번호">
     <button type="submit" class="btn btn-primary">확인</button>
@@ -20,7 +20,24 @@
       <tr th:if="${maskedSubject != null}"><th scope="row">대상자</th><td th:text="${maskedSubject}"></td></tr>
       <tr><th scope="row">신청인</th><td th:text="${maskedName}"></td></tr>
       <tr><th scope="row">발급 부서</th><td th:text="${hit.deptName}"></td></tr>
+      <tr><th scope="row">발급 방법</th><td th:text="${issuedBy}"></td></tr>
     </tbody></table>
+    <p th:if="${canViewOriginal}"><a class="btn" th:href="@{/civil/certs/doc/{n}(n=${hit.issueNo})}">보관된 원본 보기</a>
+      <span class="hint">받은 종이와 한 줄씩 대조해 보세요.</span></p>
+  </section>
+  <section class="panel" th:if="${hit != null}">
+    <h2>받은 PDF 파일 진본확인</h2>
+    <p class="hint">민원인이 PDF 파일로 낸 증명서가 발급 때 그대로인지 파일 지문(SHA-256)으로 확인합니다.
+      다시 저장·편집·인쇄 후 스캔한 파일은 내용이 같아도 '다름'으로 나오니, 그때는 위의 원본과 눈으로 대조하세요.</p>
+    <p th:unless="${hasOriginal}" class="hint"><b>이 발급 건은 보관된 원본 파일이 없어</b> 파일 진본확인을 할 수 없습니다 (발급 기록만 있는 창구 발급).</p>
+    <form th:if="${hasOriginal}" th:action="@{/civil/certs/verify}" method="post" enctype="multipart/form-data" class="search-bar">
+      <input type="hidden" name="no" th:value="${hit.issueNo}">
+      <label for="vf" class="sr-only">증명서 PDF 파일</label><input id="vf" type="file" name="file" accept="application/pdf,.pdf" required>
+      <button type="submit" class="btn btn-primary">파일 확인</button>
+    </form>
+    <p th:if="${fileMessage != null}" th:text="${fileMessage}" style="color:var(--danger, #b00020);"></p>
+    <p th:if="${fileChecked != null and fileMatched == true}" style="font-size:18px; color:var(--success, #1b7f3b);"><b>보관된 원본과 같은 파일입니다.</b> 발급 뒤 고쳐지지 않았습니다.</p>
+    <p th:if="${fileChecked != null and fileMatched == false}" style="font-size:18px; color:var(--danger, #b00020);"><b>원본과 다른 파일입니다.</b> 고쳐졌거나 다시 저장된 파일입니다. 원본과 내용을 대조하세요.</p>
   </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
