@@ -15,10 +15,25 @@ public class CertIssueVO {
     /** 증명 종류 → 1통 창구 수수료 */
     public static final Map<String, Integer> FEES = new LinkedHashMap<>();
     static {
+        // 창구 1통(1필지·1장) 기준. 수원·파주·의정부·강남구 민원수수료 안내 기준이며 기관 조례에 따라 다를 수 있다.
         FEES.put("주민등록표 등본", 400);
         FEES.put("주민등록표 초본", 400);
         FEES.put("인감증명서", 600);
         FEES.put("본인서명사실확인서", 600);
+        FEES.put("가족관계증명서", 1000);
+        FEES.put("기본증명서", 1000);
+        FEES.put("혼인관계증명서", 1000);
+        FEES.put("입양관계증명서", 1000);
+        FEES.put("친양자입양관계증명서", 1000);
+        FEES.put("제적등본", 1000);
+        FEES.put("제적초본", 500);
+        FEES.put("토지(임야)대장", 500);
+        FEES.put("건축물대장", 500);
+        FEES.put("지적(임야)도등본", 700);
+        FEES.put("토지이용계획확인서", 1000);
+        FEES.put("개별공시지가확인서", 800);
+        FEES.put("지방세 세목별 과세증명", 800);
+        FEES.put("지방세 납세증명", 0);
         FEES.put("기타 증명", 0);
     }
     public static final List<String> APPLICANT_TYPES = List.of("본인", "세대원", "위임받은 사람", "이해관계인");
